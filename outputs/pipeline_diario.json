@@ -5,16 +5,16 @@
     "schedule": "15 4 * * * UTC",
     "fever_mode": "full"
   },
-  "started_at": "2026-11-29T13:17:57Z",
-  "finished_at": "2026-11-29T13:32:43Z",
-  "duration_seconds": 886.5,
+  "started_at": "2026-11-30T15:18:06Z",
+  "finished_at": "2026-11-30T15:30:53Z",
+  "duration_seconds": 767.3,
   "sources": [
     {
       "name": "biblioteca_nacional",
       "kind": "plan",
       "status": "failed",
       "count": 1,
-      "duration_seconds": 0.3,
+      "duration_seconds": 0.4,
       "error": "exit 1:     response.raise_for_status()\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/requests/models.py\", line 1028, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://www.bne.es/es/agenda",
       "stale": true,
       "stale_since": "2026-07-29T06:44:11Z"
@@ -23,8 +23,8 @@
       "name": "casa_mexico",
       "kind": "plan",
       "status": "ok",
-      "count": 27,
-      "duration_seconds": 187.4,
+      "count": 26,
+      "duration_seconds": 302.4,
       "error": null,
       "stale": false
     },
@@ -32,8 +32,8 @@
       "name": "circulo_bellas_artes",
       "kind": "plan",
       "status": "ok",
-      "count": 27,
-      "duration_seconds": 8.6,
+      "count": 25,
+      "duration_seconds": 12.6,
       "error": null,
       "stale": false
     },
@@ -41,8 +41,8 @@
       "name": "datos_madrid",
       "kind": "plan",
       "status": "ok",
-      "count": 1263,
-      "duration_seconds": 5.4,
+      "count": 1221,
+      "duration_seconds": 7.0,
       "error": null,
       "stale": false
     },
@@ -50,8 +50,8 @@
       "name": "esmadrid",
       "kind": "plan",
       "status": "ok",
-      "count": 166,
-      "duration_seconds": 823.7,
+      "count": 154,
+      "duration_seconds": 701.9,
       "error": null,
       "stale": false
     },
@@ -60,7 +60,7 @@
       "kind": "plan",
       "status": "failed",
       "count": 10,
-      "duration_seconds": 0.9,
+      "duration_seconds": 0.8,
       "error": "exit 1:     response.raise_for_status()\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/requests/models.py\", line 1028, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 401 Client Error: Unauthorized for url: https://espacio.fundaciontelefonica.com/wp-json/wp/v2/tribe_events?per_page=100&_embed=1",
       "stale": true,
       "stale_since": "2026-11-27T13:48:27Z"
@@ -68,18 +68,19 @@
     {
       "name": "eventbrite",
       "kind": "plan",
-      "status": "ok",
+      "status": "failed",
       "count": 495,
-      "duration_seconds": 161.4,
-      "error": null,
-      "stale": false
+      "duration_seconds": 0.5,
+      "error": "exit 1:               ^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/mad_plan/mad_plan/tools/eventbrite.py\", line 292, in scrape_eventbrite\n    raise RuntimeError(\"No Eventbrite events collected\")\nRuntimeError: No Eventbrite events collected",
+      "stale": true,
+      "stale_since": "2026-11-29T13:21:14Z"
     },
     {
       "name": "fever",
       "kind": "plan",
       "status": "ok",
       "count": 433,
-      "duration_seconds": 0.4,
+      "duration_seconds": 0.6,
       "error": null,
       "stale": false
     },
@@ -87,8 +88,8 @@
       "name": "fundacion_canal",
       "kind": "plan",
       "status": "ok",
-      "count": 1,
-      "duration_seconds": 19.9,
+      "count": 2,
+      "duration_seconds": 21.8,
       "error": null,
       "stale": false
     },
@@ -97,7 +98,7 @@
       "kind": "plan",
       "status": "failed",
       "count": 1,
-      "duration_seconds": 1.7,
+      "duration_seconds": 1.3,
       "error": "scraper finished but produced no records",
       "stale": true,
       "stale_since": "2026-08-20T04:51:18Z"
@@ -106,8 +107,8 @@
       "name": "gacetin_madrid",
       "kind": "news",
       "status": "ok",
-      "count": 57,
-      "duration_seconds": 4.7,
+      "count": 59,
+      "duration_seconds": 4.4,
       "error": null,
       "stale": false
     },
@@ -115,8 +116,8 @@
       "name": "ifema_madrid",
       "kind": "plan",
       "status": "ok",
-      "count": 42,
-      "duration_seconds": 13.7,
+      "count": 38,
+      "duration_seconds": 12.2,
       "error": null,
       "stale": false
     },
@@ -124,8 +125,8 @@
       "name": "madrid_secreto",
       "kind": "plan",
       "status": "ok",
-      "count": 403,
-      "duration_seconds": 520.5,
+      "count": 402,
+      "duration_seconds": 513.2,
       "error": null,
       "stale": false
     },
@@ -133,8 +134,8 @@
       "name": "matadero",
       "kind": "plan",
       "status": "ok",
-      "count": 156,
-      "duration_seconds": 14.7,
+      "count": 151,
+      "duration_seconds": 12.6,
       "error": null,
       "stale": false
     },
@@ -143,7 +144,7 @@
       "kind": "plan",
       "status": "failed",
       "count": 404,
-      "duration_seconds": 0.2,
+      "duration_seconds": 0.3,
       "error": "exit 1:     resp.raise_for_status()\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/requests/models.py\", line 1028, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://www.meetup.com/gql2",
       "stale": true,
       "stale_since": "2026-11-26T13:53:11Z"
@@ -153,7 +154,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 29,
-      "duration_seconds": 32.0,
+      "duration_seconds": 40.0,
       "error": null,
       "stale": false
     },
@@ -162,7 +163,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 48,
-      "duration_seconds": 11.4,
+      "duration_seconds": 7.7,
       "error": null,
       "stale": false
     },
@@ -170,8 +171,8 @@
       "name": "sala_el_sol",
       "kind": "plan",
       "status": "ok",
-      "count": 32,
-      "duration_seconds": 87.0,
+      "count": 31,
+      "duration_seconds": 63.9,
       "error": null,
       "stale": false
     },
@@ -200,7 +201,7 @@
       "kind": "news",
       "status": "ok",
       "count": 60,
-      "duration_seconds": 3.4,
+      "duration_seconds": 2.1,
       "error": null,
       "stale": false
     },
@@ -209,7 +210,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 6,
-      "duration_seconds": 4.3,
+      "duration_seconds": 3.4,
       "error": null,
       "stale": false
     }
@@ -218,13 +219,13 @@
     "planes": {
       "output": "outputs/eventos_madrid_all.json",
       "web_output": "outputs/eventos_web.json",
-      "count": 3264,
-      "web_count": 2941,
+      "count": 3205,
+      "web_count": 2818,
       "validation": {
         "valid": false,
-        "total": 3264,
-        "with_price": 1762,
-        "with_location": 3226,
+        "total": 3205,
+        "with_price": 1727,
+        "with_location": 3167,
         "by_source": {
           "ticketmaster": 16,
           "fever": 432,
@@ -233,26 +234,26 @@
           "meetup": 326,
           "espacio_fundacion_telefonica": 10,
           "eventbrite": 484,
-          "datos_madrid": 1148,
-          "matadero": 154,
-          "casa_mexico": 27,
-          "esmadrid": 164,
-          "ifema_madrid": 42,
-          "madrid_secreto": 261,
+          "datos_madrid": 1106,
+          "matadero": 149,
+          "esmadrid": 153,
           "museo_reina_sofia": 29,
-          "circulo_bellas_artes": 27,
-          "sala_el_sol": 26,
+          "madrid_secreto": 267,
+          "circulo_bellas_artes": 25,
+          "casa_mexico": 26,
+          "sala_el_sol": 25,
+          "ifema_madrid": 38,
           "rockthesport": 47,
           "wegow": 6,
-          "fundacion_canal": 1,
+          "fundacion_canal": 2,
           "biblioteca_nacional": 1
         },
         "by_mode": {
-          "multiple": 507,
-          "puntual_con_hora": 1361,
-          "rango": 743,
-          "puntual": 530,
-          "sin_fecha": 123
+          "multiple": 490,
+          "puntual_con_hora": 1340,
+          "rango": 722,
+          "puntual": 527,
+          "sin_fecha": 126
         },
         "errors": [
           "Plan fuera de ventana producto en plan:ticketmaster:698b43758ada2300016f6541",
@@ -298,30 +299,30 @@
           "Plan fuera de ventana producto en plan:fever:181517",
           "Plan fuera de ventana producto en plan:fever:93390",
           "Plan fuera de ventana producto en plan:fever:286280",
+          "Plan fuera de ventana producto en plan:fever:458349",
           "Plan fuera de ventana producto en plan:fever:577871",
           "Plan fuera de ventana producto en plan:fever:645944",
           "Plan fuera de ventana producto en plan:fever:105973",
           "Plan fuera de ventana producto en plan:fever:643962",
           "Plan fuera de ventana producto en plan:fever:632455",
-          "Plan fuera de ventana producto en plan:fever:706212",
-          "Plan fuera de ventana producto en plan:fever:287476"
+          "Plan fuera de ventana producto en plan:fever:706212"
         ]
       }
     },
     "noticias": {
       "output": "outputs/noticias_madrid_all.json",
       "web_output": "outputs/noticias_web.json",
-      "count": 100,
-      "web_count": 100,
+      "count": 101,
+      "web_count": 101,
       "validation": {
         "valid": true,
-        "total": 100,
+        "total": 101,
         "by_source": {
-          "gacetin_madrid": 57,
-          "timeout": 43
+          "gacetin_madrid": 59,
+          "timeout": 42
         },
         "by_category": {
-          "Cultura y Ocio": 57,
+          "Cultura y Ocio": 59,
           "Tiendas": 12,
           "Qué hacer": 17,
           "Locales de noche": 1,
@@ -330,8 +331,7 @@
           "Música": 2,
           "Arte": 2,
           "Deportes": 1,
-          "Viaje": 1,
-          "Gay y lésbico": 1
+          "Viaje": 1
         },
         "errors": []
       }

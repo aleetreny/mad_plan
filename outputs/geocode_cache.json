@@ -7063,5 +7063,30 @@
     "lat": null,
     "lon": null,
     "query": "Auditorio Nacional (Sala Sinfónica) Calle del Príncipe de Vergara, 146"
+  },
+  "la casa encendida rda. de valencia, 2, madrid, españa": {
+    "lat": 40.40607,
+    "lon": -3.699885,
+    "query": "La Casa Encendida Rda. de Valencia, 2"
+  },
+  "paseo de madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "paseo de Madrid"
+  },
+  "teatro escondido gran vía c. de las tres cruces, 12, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Teatro Escondido Gran Vía C. de las Tres Cruces, 12"
+  },
+  "por toda la capital, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Por toda la capital"
+  },
+  "espacio y a detenerse en el detalle, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "espacio y a detenerse en el detalle"
   }
 }
