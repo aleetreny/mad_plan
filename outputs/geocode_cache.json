@@ -7088,5 +7088,350 @@
     "lat": null,
     "lon": null,
     "query": "espacio y a detenerse en el detalle"
+  },
+  "avenida de felipe ii, s/n, madrid, españa": {
+    "lat": 40.423986,
+    "lon": -3.674224,
+    "query": "Avenida de Felipe II, s/n, Madrid"
+  },
+  "paseo de recoletos tramo entre colón y cibeles, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Paseo de Recoletos tramo entre Colón y Cibeles"
+  },
+  "calle del marqués de casa riera, 2, madrid, españa": {
+    "lat": 40.418142,
+    "lon": -3.696377,
+    "query": "Calle del Marqués de Casa Riera, 2, Madrid"
+  },
+  "calle de embajadores, 9, madrid, españa": {
+    "lat": 40.410109,
+    "lon": -3.706106,
+    "query": "Calle de Embajadores, 9, Madrid"
+  },
+  "calle de jovellanos, 4, madrid, españa": {
+    "lat": 40.417257,
+    "lon": -3.697193,
+    "query": "Calle de Jovellanos, 4, Madrid"
+  },
+  "calle del príncipe, 14, madrid, españa": {
+    "lat": 40.415605,
+    "lon": -3.700471,
+    "query": "Calle del Príncipe, 14, Madrid"
+  },
+  "espacio fundación telefónica (calle de fuencarral, 3), madrid, españa": {
+    "lat": 40.420412,
+    "lon": -3.7016,
+    "query": "Espacio Fundación Telefónica (calle de Fuencarral, 3)"
+  },
+  "paseo del prado, s/n, madrid, españa": {
+    "lat": 40.4153,
+    "lon": -3.694544,
+    "query": "Paseo del Prado, s/n, Madrid"
+  },
+  "calle de serrano, 104, madrid, españa": {
+    "lat": 40.43439,
+    "lon": -3.685986,
+    "query": "Calle de Serrano, 104, Madrid"
+  },
+  "avenida del partenón, 5, madrid, españa": {
+    "lat": 40.467495,
+    "lon": -3.619367,
+    "query": "Avenida del Partenón, 5, Madrid"
+  },
+  "palacio municipal de ifema madrid (campo de las naciones) para niños de 1 a 8 años, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Palacio Municipal de IFEMA Madrid (Campo de las Naciones) Para niños de 1 a 8 años"
+  },
+  "teatro bellas artes c. del marqués de casa riera, 2 (centro), madrid, españa": {
+    "lat": 40.418142,
+    "lon": -3.696377,
+    "query": "Teatro Bellas Artes C. del Marqués de Casa Riera, 2 (Centro)"
+  },
+  "avenida de luis aragonés, s/n, madrid, españa": {
+    "lat": 40.446732,
+    "lon": -3.60551,
+    "query": "Avenida de Luis Aragonés, s/n, Madrid"
+  },
+  "calle de barceló, 11, madrid, españa": {
+    "lat": 40.42702,
+    "lon": -3.699712,
+    "query": "Calle de Barceló, 11, Madrid"
+  },
+  "madrid, , madrid, españa": {
+    "lat": 40.423728,
+    "lon": -3.689904,
+    "query": "Madrid, Spain, Madrid"
+  },
+  "calle de luchana, 38, madrid, españa": {
+    "lat": 40.431847,
+    "lon": -3.698119,
+    "query": "Calle de Luchana, 38, Madrid"
+  },
+  "paseo de la castellana, madrid, españa": {
+    "lat": 40.434024,
+    "lon": -3.688967,
+    "query": "Paseo de la Castellana, Madrid"
+  },
+  "plaza de isabel ii, s/n, madrid, españa": {
+    "lat": 40.418152,
+    "lon": -3.709463,
+    "query": "Plaza de Isabel II, s/n, Madrid"
+  },
+  "calle de atocha, 18, madrid, españa": {
+    "lat": 40.414021,
+    "lon": -3.703348,
+    "query": "Calle de Atocha, 18, Madrid"
+  },
+  "calle gran vía, 54, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Calle Gran Vía, 54, Madrid"
+  },
+  "paseo de recoletos, s/n, madrid, españa": {
+    "lat": 40.421063,
+    "lon": -3.692115,
+    "query": "Paseo de Recoletos, s/n, Madrid"
+  },
+  "calle gran vía, 57, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Calle Gran Vía, 57, Madrid"
+  },
+  "matadero plaza de legazpi, 8 (arganzuela), madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Matadero Plaza de Legazpi, 8 (Arganzuela)"
+  },
+  "calle de santa engracia, 125, madrid, españa": {
+    "lat": 40.439194,
+    "lon": -3.700757,
+    "query": "Calle de Santa Engracia, 125, Madrid"
+  },
+  "varios espacios de madrid, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Varios espacios de Madrid, Madrid"
+  },
+  "paseo del embarcadero, recinto ferial de la casa de campo, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Paseo del Embarcadero, Recinto Ferial de la Casa de Campo, Madrid"
+  },
+  "calle de tamayo y baus, 4, madrid, españa": {
+    "lat": 40.422865,
+    "lon": -3.692843,
+    "query": "Calle de Tamayo y Baus, 4, Madrid"
+  },
+  "calle de las tres cruces, 8, madrid, españa": {
+    "lat": 40.419532,
+    "lon": -3.70269,
+    "query": "Calle de las Tres Cruces, 8, Madrid"
+  },
+  "calle del príncipe, 25, madrid, españa": {
+    "lat": 40.414896,
+    "lon": -3.699895,
+    "query": "Calle del Príncipe, 25, Madrid"
+  },
+  "calle del arenal, 11, madrid, 28013, españa": {
+    "lat": 40.417167,
+    "lon": -3.706542,
+    "query": "Calle del Arenal, 11, Madrid, 28013"
+  },
+  "calle gran vía, 78, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Calle Gran Vía, 78, Madrid"
+  },
+  "calle raimundo fernández villaverde, 57, madrid, españa": {
+    "lat": 40.446675,
+    "lon": -3.696248,
+    "query": "Calle Raimundo Fernández Villaverde, 57, Madrid"
+  },
+  "calle de serrano , 61, madrid, españa": {
+    "lat": 40.432022,
+    "lon": -3.687457,
+    "query": "Calle de Serrano , 61, Madrid"
+  },
+  "paseo del pintor rosales, 30, madrid, españa": {
+    "lat": 40.427051,
+    "lon": -3.719601,
+    "query": "Paseo del Pintor Rosales, 30, Madrid"
+  },
+  "calle de fernández de los ríos, 42, madrid, españa": {
+    "lat": 40.435356,
+    "lon": -3.709591,
+    "query": "Calle de Fernández de los Ríos, 42, Madrid"
+  },
+  "calle de gran vía, 66, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Calle de Gran Vía, 66, Madrid"
+  },
+  "plaza de san juan de la cruz a plaza de cibeles, pasando por paseo de la castellana y paseo de recoletos, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Plaza de San Juan de la Cruz a Plaza de Cibeles, pasando por Paseo de la Castellana y Paseo de Recoletos, Madrid"
+  },
+  "calle de preciados, 3, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Calle de Preciados, 3, Madrid"
+  },
+  "avenida de méxico, 4, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Avenida de México, 4, Madrid"
+  },
+  "ronda de atocha, 35, madrid, españa": {
+    "lat": 40.405981,
+    "lon": -3.698596,
+    "query": "Ronda de Atocha, 35, Madrid"
+  },
+  "calle de castelló, 77, madrid, españa": {
+    "lat": 40.431208,
+    "lon": -3.681222,
+    "query": "Calle de Castelló, 77, Madrid"
+  },
+  "paseo de recoletos, 23, madrid, españa": {
+    "lat": 40.422733,
+    "lon": -3.692271,
+    "query": "Paseo de Recoletos, 23, Madrid"
+  },
+  "plaza de tirso de molina, 1, madrid, españa": {
+    "lat": 40.412118,
+    "lon": -3.703293,
+    "query": "Plaza de Tirso de Molina, 1, Madrid"
+  },
+  "plaza cortes, 7, madrid, españa": {
+    "lat": 40.415454,
+    "lon": -3.695802,
+    "query": "Plaza Cortes, 7, Madrid"
+  },
+  "paseo de la castellana, 214, madrid, españa": {
+    "lat": 40.464444,
+    "lon": -3.688202,
+    "query": "Paseo de la Castellana, 214, Madrid"
+  },
+  "calle de la princesa, 20, madrid, españa": {
+    "lat": 40.427696,
+    "lon": -3.712348,
+    "query": "Calle de la Princesa, 20, Madrid"
+  },
+  "cuesta de san vicente, 44, madrid, españa": {
+    "lat": 40.420854,
+    "lon": -3.718751,
+    "query": "Cuesta de San Vicente, 44, Madrid"
+  },
+  "calle de jorge juan, 62, madrid, españa": {
+    "lat": 40.423716,
+    "lon": -3.682941,
+    "query": "Calle de Jorge Juan, 62, Madrid"
+  },
+  "plaza de legazpi, 8, madrid, españa": {
+    "lat": 40.390949,
+    "lon": -3.694858,
+    "query": "Plaza de Legazpi, 8, Madrid"
+  },
+  "calle de gallur, 2 (acceso pista atletismo por avenida de ángel sanz briz), madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Calle de Gallur, 2 (Acceso pista atletismo por Avenida de Ángel Sanz Briz), Madrid"
+  },
+  "calle de alcalá, 20, madrid, españa": {
+    "lat": 40.417465,
+    "lon": -3.698933,
+    "query": "Calle de Alcalá, 20, Madrid"
+  },
+  "plaza de la cebada, 2, madrid, españa": {
+    "lat": 40.411559,
+    "lon": -3.708775,
+    "query": "Plaza de la Cebada, 2, Madrid"
+  },
+  "- calle de meneses 4, madrid, españa": {
+    "lat": 40.391906,
+    "lon": -3.682084,
+    "query": "- Calle de Meneses 4, Madrid"
+  },
+  "paseo del prado, 36, madrid, españa": {
+    "lat": 40.41114,
+    "lon": -3.693568,
+    "query": "Paseo del Prado, 36, Madrid"
+  },
+  "calle de ercilla, 29, madrid, españa": {
+    "lat": 40.401947,
+    "lon": -3.702051,
+    "query": "Calle de Ercilla, 29, Madrid"
+  },
+  "paseo de recoletos, 20 - 22, madrid, españa": {
+    "lat": 40.423728,
+    "lon": -3.689904,
+    "query": "Paseo de Recoletos, 20 - 22, Madrid"
+  },
+  "calle del doctor cortezo, 5, madrid, españa": {
+    "lat": 40.413488,
+    "lon": -3.703686,
+    "query": "Calle del Doctor Cortezo, 5, Madrid"
+  },
+  "camino de perales, 23, madrid, españa": {
+    "lat": 40.368642,
+    "lon": -3.684334,
+    "query": "Camino de Perales, 23, Madrid"
+  },
+  "calle de granada, 10, madrid, españa": {
+    "lat": 40.404885,
+    "lon": -3.679959,
+    "query": "Calle de Granada, 10, Madrid"
+  },
+  "zurich rock ‘n’ roll running series madrid 2027, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Zurich Rock ‘n’ Roll Running Series Madrid 2027"
+  },
+  "avenida de concha espina, 1, madrid, españa": {
+    "lat": 40.452178,
+    "lon": -3.687657,
+    "query": "Avenida de Concha Espina, 1, Madrid"
+  },
+  "carretera de castilla, km. 2, madrid, españa": {
+    "lat": 40.448729,
+    "lon": -3.761434,
+    "query": "Carretera De Castilla, km. 2, Madrid"
+  },
+  "calle del conde duque, 11, madrid, españa": {
+    "lat": 40.428497,
+    "lon": -3.71074,
+    "query": "Calle del Conde Duque, 11, Madrid"
+  },
+  "avenida complutense, s/n, madrid, españa": {
+    "lat": 40.457357,
+    "lon": -3.72984,
+    "query": "Avenida Complutense, s/n, Madrid"
+  },
+  "calle laguna dalga, madrid, españa": {
+    "lat": 40.331981,
+    "lon": -3.703827,
+    "query": "Calle Laguna Dalga, Madrid"
+  },
+  "calle de melquíades álvarez, 19, madrid, españa": {
+    "lat": 40.441858,
+    "lon": -3.710998,
+    "query": "Calle de Melquíades Álvarez, 19, Madrid"
+  },
+  "calle del pez, 10, madrid, españa": {
+    "lat": 40.423213,
+    "lon": -3.704553,
+    "query": "Calle del Pez, 10, Madrid"
+  },
+  "calle de bailén , s/n, madrid, españa": {
+    "lat": 40.412546,
+    "lon": -3.713833,
+    "query": "Calle de Bailén , s/n, Madrid"
+  },
+  "📍 paseo de recoletos, entre cibeles y colón · c. de santa engracia, 72 (chamberí), madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "📍 Paseo de Recoletos, entre Cibeles y Colón · C. de Santa Engracia, 72 (Chamberí)"
   }
 }
