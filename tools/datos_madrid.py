@@ -9,6 +9,7 @@ Output: eventos_datos_madrid.json
 
 import json
 import logging
+import re
 import os
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -18,9 +19,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 try:
-    from .normalization import normalize_plan_records
+    from .normalization import PLAN_LOOKAHEAD_DAYS, madrid_today, normalize_plan_records
 except ImportError:
-    from normalization import normalize_plan_records
+    from normalization import PLAN_LOOKAHEAD_DAYS, madrid_today, normalize_plan_records
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger(__name__)
@@ -47,8 +48,10 @@ HEADERS = {
 
 def _parse_price(item: dict) -> tuple[float | None, str | None]:
     """Try to extract a numeric price from the free-text 'price' field."""
-    raw = item.get("price") or item.get("economy-free") or ""
-    if not raw:
+    raw = item.get("price")
+    if raw in (None, ""):
+        raw = item.get("economy-free")
+    if raw in (None, ""):
         # Check 'gratuito' flag
         if item.get("free") == 1 or "gratis" in str(item.get("title", "")).lower():
             return 0.0, "EUR"
@@ -59,8 +62,9 @@ def _parse_price(item: dict) -> tuple[float | None, str | None]:
         return 0.0, "EUR"
 
     # Try to extract a number
-    import re
-    match = re.search(r"(\d+[.,]?\d*)", raw)
+    match = re.search(r"(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b)", raw)
+    if not match:
+        match = re.fullmatch(r"(\d+(?:[.,]\d{1,2})?)", raw)
     if match:
         price_str = match.group(1).replace(",", ".")
         try:
@@ -79,7 +83,6 @@ def _classify_category(item: dict) -> list[str]:
         segment = raw.rstrip("/").rsplit("/", 1)[-1]
         if segment:
             # Split CamelCase into readable form: 'DanzaBaile' → 'Danza Baile'
-            import re
             readable = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", segment)
             return [readable]
     return ["Cultura"]
@@ -110,11 +113,16 @@ def _build_available_datetimes(item: dict) -> list[str]:
 
     excluded_days_raw = (item.get("excluded-days") or "").strip()
     excluded_dates: set[str] = set()
-    if excluded_days_raw:
-        for token in excluded_days_raw.split(","):
-            token = token.strip()
-            if token:
-                excluded_dates.add(token)
+    for token in re.split(r"[,;]", excluded_days_raw):
+        token = token.strip()
+        if not token:
+            continue
+        try:
+            if "/" in token:
+                token = datetime.strptime(token, "%d/%m/%Y").date().isoformat()
+            excluded_dates.add(token)
+        except ValueError:
+            log.debug("Ignoring unrecognized calendar exception %r", token)
 
     if not (end_dt and recurrence_days and recurrence_freq == "WEEKLY"):
         return [start_dt.isoformat()]
@@ -140,8 +148,8 @@ def _build_available_datetimes(item: dict) -> list[str]:
         recurrence_interval = 1
 
     expanded: list[str] = []
-    current_day = start_dt.date()
-    final_day = end_dt.date()
+    current_day = max(start_dt.date(), madrid_today())
+    final_day = min(end_dt.date(), madrid_today() + timedelta(days=PLAN_LOOKAHEAD_DAYS))
     start_week_anchor = start_dt.date() - timedelta(days=start_dt.weekday())
 
     while current_day <= final_day:
@@ -155,8 +163,6 @@ def _build_available_datetimes(item: dict) -> list[str]:
                     expanded.append(candidate.isoformat())
         current_day += timedelta(days=1)
 
-    if not expanded:
-        return [start_dt.isoformat()]
     return expanded
 
 
@@ -237,31 +243,21 @@ def _enrich_images(events: list[dict]) -> None:
 def scrape_datos_madrid() -> list[dict]:
     """Fetch and parse Madrid open data cultural events."""
     log.info("Fetching API metadata …")
-    try:
-        meta = requests.get(API_URL, timeout=15).json()
-    except Exception as e:
-        log.error("Failed to fetch API metadata: %s", e)
-        return []
-
-    resources = meta.get("result", {}).get("resources", [])
-    if not resources:
-        log.error("No resources found in API response")
-        return []
-
-    # Pick the JSON resource (first one is usually JSON)
-    data_url = resources[0].get("url")
+    response = requests.get(API_URL, timeout=15)
+    response.raise_for_status()
+    resources = response.json().get("result", {}).get("resources", [])
+    data_url = next((resource.get("url") for resource in resources
+                     if str(resource.get("format", "")).upper() == "JSON" and resource.get("url")), None)
     if not data_url:
-        log.error("No data URL in resources")
-        return []
+        raise RuntimeError("No JSON resource advertised by the Madrid open data catalogue")
 
-    log.info("Fetching event data from %s …", data_url[:80])
-    try:
-        data = requests.get(data_url, timeout=30).json()
-    except Exception as e:
-        log.error("Failed to fetch event data: %s", e)
-        return []
-
-    graph = data.get("@graph", [])
+    log.info("Fetching event data from %s …", data_url)
+    response = requests.get(data_url, timeout=30)
+    response.raise_for_status()
+    data = response.json()
+    graph = data.get("@graph")
+    if not isinstance(graph, list) or not graph:
+        raise RuntimeError("Madrid open data JSON does not contain an event graph")
     log.info("Raw items: %d", len(graph))
 
     events = []
@@ -309,6 +305,8 @@ def scrape_datos_madrid() -> list[dict]:
 
     events = normalize_plan_records(events, source="datos_madrid")
 
+    if not events:
+        raise RuntimeError("Madrid open data did not yield any current events")
     # Save
     OUTPUT_FILE.write_text(
         json.dumps(events, indent=2, ensure_ascii=False), encoding="utf-8"

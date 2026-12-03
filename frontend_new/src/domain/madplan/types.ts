@@ -84,6 +84,8 @@ export interface MadPlanEvent extends RawMadPlanEvent {
   primaryDate: Date | null;
   endDate: Date | null;
   isOngoing: boolean;
+  /** Hora de inicio «HH:MM» cuando la fuente la da; null si es de día entero o en curso. */
+  startTime: string | null;
   scheduleLabel: string;
   relativeLabel: string;
   priceLabel: string | null;

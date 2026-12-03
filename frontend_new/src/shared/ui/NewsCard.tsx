@@ -1,48 +1,58 @@
 import { ArrowUpRight } from 'lucide-react';
 import { formatShortDate } from '../../domain/madplan/formatters';
 import type { MadPlanNews } from '../../domain/madplan/types';
+import { cn } from '../lib/cn';
 import { CategoryCover } from './CategoryCover';
 
 interface NewsCardProps {
   news: MadPlanNews;
-  variant?: 'compact' | 'featured';
+  variant?: 'compact' | 'featured' | 'lead';
+}
+
+function Meta({ news }: { news: MadPlanNews }) {
+  return (
+    <p className="label-caps !text-[11px] !font-semibold">
+      {news.sourceLabel} <span className="text-muted-foreground">· {formatShortDate(news.publishedDate)}</span>
+    </p>
+  );
 }
 
 export function NewsCard({ news, variant = 'compact' }: NewsCardProps) {
-  if (variant === 'featured') {
+  if (variant === 'lead' || variant === 'featured') {
+    const lead = variant === 'lead';
     return (
       <a
         href={news.url || '#'}
         target="_blank"
         rel="noreferrer"
-        className="group flex flex-col overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_10px_36px_rgba(15,10,5,0.07)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_48px_rgba(15,10,5,0.14)]"
+        className={cn('card lift group flex overflow-hidden', lead ? 'flex-col md:col-span-2 md:flex-row' : 'flex-col')}
       >
-        <div className="relative aspect-[16/9] overflow-hidden">
-          <CategoryCover
-            src={news.imagen}
-            alt=""
-            category={news.primaryCategory}
-            seed={news.id}
-            className="transition-transform duration-500 group-hover:scale-[1.04]"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-          <span className="absolute bottom-3 left-3 rounded-full bg-white/94 px-3 py-1 text-[11px] font-bold text-slate-900">
-            {formatShortDate(news.publishedDate)}
-          </span>
+        <div
+          className={cn(
+            'relative overflow-hidden border-foreground bg-muted',
+            lead ? 'aspect-[16/9] border-b-2 md:aspect-auto md:w-[56%] md:border-b-0 md:border-r-2' : 'aspect-[16/9] border-b-2',
+          )}
+        >
+          <CategoryCover src={news.imagen} alt="" category={news.primaryCategory} seed={news.id} className="absolute inset-0" />
         </div>
-        <div className="flex flex-1 flex-col gap-2 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary/85">
-            {news.sourceLabel}
-          </p>
-          <h3 className="line-clamp-3 font-display text-[16px] font-bold leading-snug transition-colors group-hover:text-primary">
+        <div className={cn('flex flex-1 flex-col gap-2.5', lead ? 'p-5 md:p-7' : 'p-4')}>
+          <Meta news={news} />
+          <h3
+            className={cn(
+              'decoration-2 underline-offset-[4px] group-hover:underline',
+              lead ? 'title-plan line-clamp-5 text-[27px] !leading-[1.1] md:text-[34px]' : 'title-plan line-clamp-3 text-[20px]',
+            )}
+          >
             {news.titulo}
           </h3>
           {news.resumen ? (
-            <p className="line-clamp-3 text-[13px] leading-5 text-muted-foreground">{news.resumen}</p>
+            <p className={cn('text-muted-foreground', lead ? 'line-clamp-4 text-[16px] leading-[1.6]' : 'line-clamp-3 text-[14.5px] leading-[1.55]')}>
+              {news.resumen}
+            </p>
           ) : null}
-          <span className="mt-auto inline-flex items-center gap-1 pt-1 text-[13px] font-semibold text-primary">
+          <span className="mt-auto inline-flex items-center gap-1.5 pt-2 font-display text-[12.5px] font-extrabold uppercase tracking-[0.12em] [font-stretch:110%]">
             Leer en {news.sourceLabel}
-            <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
           </span>
         </div>
       </a>
@@ -50,31 +60,22 @@ export function NewsCard({ news, variant = 'compact' }: NewsCardProps) {
   }
 
   return (
-    <a
-      href={news.url || '#'}
-      target="_blank"
-      rel="noreferrer"
-      className="group flex gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:bg-card"
-    >
-      <div className="h-[72px] w-[72px] flex-shrink-0 overflow-hidden rounded-xl">
+    <a href={news.url || '#'} target="_blank" rel="noreferrer" className="card lift group flex gap-3 p-3">
+      <div className="relative h-[88px] w-[104px] flex-shrink-0 overflow-hidden border-2 border-foreground bg-muted">
         <CategoryCover
           src={news.imagen}
           alt=""
           category={news.primaryCategory}
           seed={news.id}
-          iconSize={24}
-          className="transition-transform duration-300 group-hover:scale-105"
+          showLabel={false}
+          className="absolute inset-0"
         />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
-          {news.sourceLabel} · {formatShortDate(news.publishedDate)}
-        </p>
-        <h3 className="line-clamp-2 text-[13px] font-semibold leading-[1.35]">{news.titulo}</h3>
-        <span className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground transition-colors group-hover:text-primary">
-          Leer noticia
-          <ArrowUpRight className="h-3 w-3" />
-        </span>
+        <Meta news={news} />
+        <h3 className="title-plan mt-1.5 line-clamp-3 text-[16.5px] decoration-2 underline-offset-[3px] group-hover:underline">
+          {news.titulo}
+        </h3>
       </div>
     </a>
   );

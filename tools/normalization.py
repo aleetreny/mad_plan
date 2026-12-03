@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta, timezone
+import math
 import re
 import unicodedata
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse
 from zoneinfo import ZoneInfo
 
 MADRID_TZ = ZoneInfo("Europe/Madrid")
@@ -66,6 +67,10 @@ def utc_now_iso() -> str:
     )
 
 
+def madrid_today() -> date:
+    return datetime.now(MADRID_TZ).date()
+
+
 def _clean_text(value: Any) -> str:
     if value is None:
         return ""
@@ -97,7 +102,8 @@ def _as_float(value: Any) -> float | None:
     if value in (None, ""):
         return None
     try:
-        return float(value)
+        number = float(value)
+        return number if math.isfinite(number) else None
     except (TypeError, ValueError):
         return None
 
@@ -169,7 +175,7 @@ def _build_compound_id(kind: str, source: str, source_id: str) -> str:
     return f"{kind}:{source}:{source_id}"
 
 
-def _parse_temporal(value: Any) -> dict[str, Any] | None:
+def _parse_temporal(value: Any, *, boundary_is_time: bool = False) -> dict[str, Any] | None:
     text = _clean_text(value)
     if not text:
         return None
@@ -178,7 +184,10 @@ def _parse_temporal(value: Any) -> dict[str, Any] | None:
     parsed: datetime | None = None
 
     if DATE_ONLY_RE.fullmatch(text):
-        parsed = datetime.combine(date.fromisoformat(text), time.min, MADRID_TZ)
+        try:
+            parsed = datetime.combine(date.fromisoformat(text), time.min, MADRID_TZ)
+        except ValueError:
+            return None
         has_time = False
     else:
         normalized = text.replace("Z", "+00:00")
@@ -207,7 +216,7 @@ def _parse_temporal(value: Any) -> dict[str, Any] | None:
         else:
             parsed = parsed.astimezone(MADRID_TZ)
 
-        if has_time and parsed.timetz().replace(tzinfo=None) in {
+        if not boundary_is_time and has_time and parsed.timetz().replace(tzinfo=None) in {
             time.min,
             time(23, 59),
             time(23, 59, 59),
@@ -239,13 +248,13 @@ def _collect_parsed_sessions(item: dict[str, Any]) -> list[dict[str, Any]]:
         raw_values.append(raw_dates)
 
     if not raw_values:
-        for fallback in (item.get("fecha_inicio"), item.get("fecha_fin")):
-            if fallback:
-                raw_values.append(fallback)
+        fallback = item.get("fecha_inicio") or item.get("fecha_fin")
+        if fallback:
+            raw_values.append(fallback)
 
     grouped_by_date: dict[str, list[dict[str, Any]]] = {}
     for raw_value in raw_values:
-        parsed = _parse_temporal(raw_value)
+        parsed = _parse_temporal(raw_value, boundary_is_time=bool(item.get("hora_explicita")))
         if not parsed:
             continue
         date_key = parsed["date"].isoformat()
@@ -396,12 +405,13 @@ def _plan_mode(
     start: dict[str, Any] | None,
     end: dict[str, Any] | None,
     sessions: list[dict[str, Any]],
+    *, explicit_sessions: bool = False,
 ) -> str:
     if not start and not end and not sessions:
         return "sin_fecha"
 
     if start and end and start["date"] != end["date"]:
-        if len(sessions) <= 2:
+        if len(sessions) < (2 if explicit_sessions else 3):
             return "rango"
         return "multiple"
 
@@ -420,7 +430,7 @@ def _plan_temporal_status(
     *,
     today: date | None = None,
 ) -> str:
-    today = today or date.today()
+    today = today or madrid_today()
     if not start and not end:
         return "sin_fecha"
 
@@ -460,7 +470,7 @@ def is_current_plan_record(
     max_future_days: int = PLAN_LOOKAHEAD_DAYS,
     undated_lookback_days: int = PLAN_UNDATED_LOOKBACK_DAYS,
 ) -> bool:
-    today = today or date.today()
+    today = today or madrid_today()
     horizon = today + timedelta(days=max_future_days)
 
     first_day = record.get("fecha_inicio") or record.get("fecha_fin")
@@ -469,15 +479,34 @@ def is_current_plan_record(
         try:
             first_date = date.fromisoformat(first_day)
             last_date = date.fromisoformat(last_day)
-        except ValueError:
+        except (TypeError, ValueError):
             return False
-        return last_date >= today and first_date <= horizon
+        if not first_date <= last_date or last_date < today or first_date > horizon:
+            return False
+        if first_date <= today == madrid_today() <= last_date:
+            now = datetime.now(MADRID_TZ)
+            if record.get("modo_fecha") == "puntual_con_hora":
+                start = _parse_temporal(record.get("datetime_inicio"), boundary_is_time=True)
+                end = _parse_temporal(record.get("datetime_fin") or record.get("vigente_hasta"), boundary_is_time=True)
+                if start and start["has_time"]:
+                    expires = end["dt"] if end and end["dt"] > start["dt"] else start["dt"] + timedelta(hours=3)
+                    return expires >= now
+            if record.get("modo_fecha") == "multiple" and last_date == today and record.get("sesiones"):
+                sessions = [
+                    _parse_temporal(session.get("datetime") or session.get("fecha"), boundary_is_time=True)
+                    for session in record["sesiones"] if isinstance(session, dict)
+                ]
+                return any(
+                    session and (not session["has_time"] or session["dt"] >= now)
+                    for session in sessions
+                )
+        return True
 
     editorial_iso = record.get("actualizado_en") or record.get("publicado_en")
     editorial = _parse_temporal(editorial_iso)
     if not editorial:
         return False
-    return editorial["date"] >= today - timedelta(days=undated_lookback_days)
+    return today - timedelta(days=undated_lookback_days) <= editorial["date"] <= today
 
 
 def is_recent_news_record(
@@ -491,7 +520,7 @@ def is_recent_news_record(
     published = _parse_temporal(published_iso)
     if not published:
         return False
-    return published["dt"] >= now - timedelta(days=lookback_days)
+    return now - timedelta(days=lookback_days) <= published["dt"] <= now + timedelta(minutes=10)
 
 
 def normalize_plan_records(
@@ -503,7 +532,7 @@ def normalize_plan_records(
 ) -> list[dict[str, Any]]:
     scraped_at = scraped_at or utc_now_iso()
     normalized: list[dict[str, Any]] = []
-    today = date.today()
+    today = madrid_today()
 
     for raw_record in records:
         item = dict(raw_record)
@@ -519,8 +548,9 @@ def normalize_plan_records(
         )
 
         sessions_parsed = _collect_parsed_sessions(item)
-        start = _parse_temporal(item.get("fecha_inicio"))
-        end = _parse_temporal(item.get("fecha_fin"))
+        explicit_clock = bool(item.get("hora_explicita"))
+        start = _parse_temporal(item.get("fecha_inicio"), boundary_is_time=explicit_clock)
+        end = _parse_temporal(item.get("fecha_fin"), boundary_is_time=explicit_clock)
 
         if start is None and sessions_parsed:
             start = sessions_parsed[0]
@@ -563,7 +593,11 @@ def normalize_plan_records(
         item["precio"] = _as_float(item.get("precio"))
         item["moneda"] = _clean_text(item.get("moneda")) or None
         item["es_gratis"] = item["precio"] == 0.0 if item["precio"] is not None else None
-        item["modo_fecha"] = _plan_mode(start, end, sessions_parsed)
+        item["modo_fecha"] = _plan_mode(
+            start, end, sessions_parsed, explicit_sessions=bool(item.get("sesiones_explicitas")),
+        )
+        if explicit_clock and start and start["has_time"] and len(sessions_parsed) == 1:
+            item["modo_fecha"] = "puntual_con_hora"
         item["estado_temporal"] = _plan_temporal_status(start, end)
         item["fecha_inicio"] = start["date"].isoformat() if start else None
         item["fecha_fin"] = end["date"].isoformat() if end else None
@@ -680,8 +714,6 @@ def _candidate_merge_url(record: dict[str, Any]) -> str | None:
         value = _clean_text(record.get(field))
         if not value:
             continue
-        if source == "esmadrid":
-            continue
         parsed = urlparse(value)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             continue
@@ -689,6 +721,24 @@ def _candidate_merge_url(record: dict[str, Any]) -> str | None:
         if field == "url" and (
             "madridsecreto.co" in host or "esmadrid.com" in host
         ):
+            continue
+        # Fever review/share URLs resolve to the same admission as the plan.
+        if host in {"feverup.com", "www.feverup.com"}:
+            match = re.match(r"^/m/(\d+)(?:/|$)", parsed.path)
+            if match:
+                return f"https://feverup.com/m/{match[1]}"
+        if re.fullmatch(r"(?:www\.)?eventbrite\.[a-z.]+", host):
+            event_id = next(iter(parse_qs(parsed.query).get("eid", [])), None)
+            if parsed.path.startswith("/e/"):
+                match = re.search(r"(\d+)$", parsed.path.rstrip("/"))
+                event_id = match[1] if match else event_id
+            if event_id and event_id.isdigit():
+                return f"https://www.eventbrite.es/e/{event_id}"
+        if host == "entradas.teatroscanal.com":
+            event_id = next(iter(parse_qs(parsed.query).get("idEvento", [])), None)
+            if event_id:
+                return f"https://entradas.teatroscanal.com/evento/{event_id.lower()}"
+        if source == "esmadrid":
             continue
         return value.rstrip("/").lower()
     return None
@@ -946,7 +996,7 @@ def _merge_pair(current: dict[str, Any], incoming: dict[str, Any]) -> dict[str, 
     ):
         current_value = merged.get(field)
         incoming_value = secondary.get(field)
-        if current_value in (None, "", [], False) and incoming_value not in (None, "", []):
+        if current_value in (None, "", []) and incoming_value not in (None, "", []):
             merged[field] = incoming_value
 
     if len(_clean_text(secondary.get("contenido"))) > len(_clean_text(merged.get("contenido"))):
@@ -1098,7 +1148,7 @@ def _combine_recurring(group: list[dict[str, Any]], *, today: date) -> dict[str,
 
 def _group_recurring_events(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """One card per recurring plan: same title + same venue, several dates."""
-    today = date.today()
+    today = madrid_today()
     grouped: dict[str, list[dict[str, Any]]] = {}
     passthrough: list[dict[str, Any]] = []
     for record in records:
@@ -1162,13 +1212,56 @@ def merge_plan_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             source_id = _slugify(plan_merge_key(record))
             record["id"] = f"plan:merged:{source_id}"
             record["fuente"] = related_sources[0]
-    return _plan_sort_records(merged_records)
+    # Different discovery URLs may still identify the same source record.
+    by_id: dict[str, dict[str, Any]] = {}
+    for record in merged_records:
+        record_id = record["id"]
+        by_id[record_id] = _merge_pair(by_id[record_id], record) if record_id in by_id else record
+    return _plan_sort_records(list(by_id.values()))
+
+
+NEWS_TRACKING_PARAMS = {"fbclid", "gclid", "ref", "rss", "source", "origen", "int"}
+MIN_NEWS_TITLE_KEY_WORDS = 4
+
+
+def news_url_key(value: Any) -> str | None:
+    """Comparable article URL: no scheme, www, fragment, trailing slash or tracking."""
+    parsed = urlparse(_clean_text(value))
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    host = parsed.netloc.lower().removeprefix("www.")
+    query = sorted(
+        (key, item)
+        for key, item in parse_qsl(parsed.query, keep_blank_values=True)
+        if not key.lower().startswith("utm_") and key.lower() not in NEWS_TRACKING_PARAMS
+    )
+    path = parsed.path.rstrip("/") or "/"
+    return host + path + (f"?{urlencode(query)}" if query else "")
+
+
+def news_title_key(value: Any) -> str | None:
+    """Accent- and punctuation-insensitive headline, for agency copy shared across outlets."""
+    folded = unicodedata.normalize("NFKD", _clean_text(value)).encode("ascii", "ignore").decode()
+    words = re.findall(r"[a-z0-9]+", folded.lower())
+    return " ".join(words) if len(words) >= MIN_NEWS_TITLE_KEY_WORDS else None
 
 
 def merge_news_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    merged_by_key: dict[str, dict[str, Any]] = {}
+    """Merge news across sources by canonical URL and by normalized headline.
+
+    The first record of a group (pipeline job order) keeps its id, URL and source.
+    """
+    merged_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    aliases: dict[tuple[str, str], tuple[str, str]] = {}
     for record in records:
-        key = _clean_text(record.get("url")) or _clean_text(record.get("id"))
+        keys = [
+            (kind, key)
+            for kind, key in (("url", news_url_key(record.get("url"))), ("title", news_title_key(record.get("titulo"))))
+            if key
+        ] or [("id", _clean_text(record.get("id")))]
+        key = next((aliases[alias] for alias in keys if alias in aliases), keys[0])
+        for alias in keys:
+            aliases.setdefault(alias, key)
         current = merged_by_key.get(key)
         if current is None:
             base = dict(record)

@@ -69,7 +69,7 @@ def _add(pattern: str, category: str):
 
 # ── Music ──
 _add(r"\b(m[uú]sica|concierto|concert|live music|festival\b.*music|candlelight|sinf[oó]ni|orquest|jazz|blues|rock|pop|hip.?hop|rap|electr[oó]ni|techno|dj\b|disco\b|reggae|flamenco|fado|coral|coro\b|ac[uú]stic|karaoke|open\s*mic|jam\s*session|recital(?!\s*(liter|poes)))", "Música y Conciertos")
-_add(r"\b(wegow|sala_el_sol|rockthesport)\b", "Música y Conciertos")
+_add(r"\b(wegow|sala_el_sol)\b", "Música y Conciertos")
 _add(r"\bconciertos?\s+candlelight\b", "Música y Conciertos")
 
 # ── Art & Exhibitions ──
@@ -85,7 +85,7 @@ _add(r"\b(cine|pel[ií]cula|film|cortometraje|documental|audiovisual|cinemat|pro
 _add(r"\b(gastronom|cocina|comida|tapas?|ruta\s*(gastro|tapa)|restaurante|chef|cata\b|cena|degustaci|brunch|mercado\s*gastro|wine|vino|cervez|maridaje|food|bebida|gastr|culinari|sabor)", "Gastronomía")
 
 # ── Sports & Adventure ──
-_add(r"\b(deporte|sport|f[uú]tbol|baloncesto|tenis|padel|running|marat[oó]n|ciclism|bici|escala|senderism|trail|athletic|nataci|fitness|yoga(?!.*medit)|crossfit|boxe|mma|artes?\s*marcial|aventura|kayak|surf|patinaj)", "Deportes y Aventura")
+_add(r"\b(deporte|sport|f[uú]tbol|baloncesto|tenis|padel|running|carrera|cross|duatl|triatl|marat[oó]n|ciclism|bici|escala|senderism|trail|athletic|nataci|fitness|yoga(?!.*medit)|crossfit|boxe|mma|artes?\s*marcial|aventura|kayak|surf|patinaj)", "Deportes y Aventura")
 
 # ── Nightlife ──
 _add(r"\b(fiesta|party|noctur|noche\b|clubbing|discoteca|afterwork|ocio\s*nocturno|nightlife|after\s*party|verbena)", "Vida Nocturna")
@@ -157,8 +157,8 @@ def classify_event(event: dict) -> list[str]:
         str(event.get(k, "")) for k in ("resumen", "descripcion")
     )
 
-    matched: list[str] = []
-    seen: set[str] = set()
+    matched = ["Deportes y Aventura"] if fuente == "rockthesport" else []
+    seen = set(matched)
 
     # Pass 1: match on strong blob
     for pattern, category in _RULES:

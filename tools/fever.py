@@ -45,7 +45,7 @@ def _create_scraper():
 
 def _parse_state(soup: BeautifulSoup) -> dict | None:
     """Extract the Angular Transfer State from a Fever page."""
-    tag = soup.find("script", id="serverApp-state")
+    tag = soup.select_one("script#serverapp-state, script#serverApp-state")
     if tag and tag.string:
         try:
             return json.loads(tag.string)
@@ -187,8 +187,13 @@ def _extract_plans_from_state(state: dict) -> tuple[list[dict], int]:
 def _extract_wpf_categories(state: dict) -> list[dict]:
     """Return the list of WPF category definitions (id, slug, title, children)."""
     for key in state:
-        if "whatplanfilters" in key.lower():
+        if "whatplanfilters" in key.lower() and isinstance(state[key], dict) and "wpfs" in state[key]:
             return state[key].get("wpfs", [])
+    for key, cached in state.items():
+        if key.startswith("CITY_WPFS_") and isinstance(cached, dict):
+            body = cached.get("b") or {}
+            if isinstance(body, dict):
+                return body.get("wpfs") or []
     return []
 
 
@@ -205,7 +210,7 @@ def collect_plans(scraper) -> dict[int, dict]:
 
     # --- Main page (que-hacer) to discover categories ---
     log.info("Fetching main listing page …")
-    resp = scraper.get(f"{LISTING_URL}/que-hacer")
+    resp = scraper.get(f"{LISTING_URL}/que-hacer", timeout=20)
     if resp.status_code != 200:
         log.error("Main page returned %d", resp.status_code)
         return plans
@@ -284,10 +289,10 @@ def collect_plans(scraper) -> dict[int, dict]:
 
     # Paginate main page
     for page_num in range(1, MAX_PAGES_PER_CATEGORY):
-        if len(page_plans) >= total:
+        if len(plans) >= total:
             break
         time.sleep(REQUEST_DELAY)
-        r = scraper.get(f"{LISTING_URL}/que-hacer?page={page_num}")
+        r = scraper.get(f"{LISTING_URL}/que-hacer?page={page_num}", timeout=20)
         if r.status_code != 200:
             break
         st = _parse_state(_response_soup(r))
@@ -307,7 +312,7 @@ def collect_plans(scraper) -> dict[int, dict]:
         if slug == "que-hacer":
             continue  # already done
         time.sleep(REQUEST_DELAY)
-        r = scraper.get(f"{LISTING_URL}/{slug}")
+        r = scraper.get(f"{LISTING_URL}/{slug}", timeout=20)
         if r.status_code != 200:
             log.warning("Category %s returned %d", slug, r.status_code)
             continue
@@ -464,6 +469,8 @@ def save_results(plans: dict[int, dict]):
         })
 
     output = normalize_plan_records(output, source="fever")
+    if not output:
+        raise RuntimeError("Fever returned no current plans")
 
     OUTPUT_FILE.write_text(json.dumps(output, indent=2, ensure_ascii=False), encoding="utf-8")
     log.info("Saved %d events to %s", len(output), OUTPUT_FILE)
@@ -481,7 +488,7 @@ def main(resolve_coordinates: bool = True):
     plans = collect_plans(scraper)
     if not plans:
         log.error("No plans collected — aborting")
-        return []
+        raise RuntimeError("Fever listing contains no plans")
 
     # Phase 2: resolve venue coordinates
     if resolve_coordinates:

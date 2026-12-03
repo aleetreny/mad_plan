@@ -1,7 +1,6 @@
 """Meetup Madrid community-events scraper.
 
-Uses Meetup's GraphQL (gql2) endpoint to discover community events near Madrid
-and paginates through all available results.
+Uses Meetup GraphQL when available and the public city listings as a subset.
 
 Output: outputs/eventos_meetup.json
 """
@@ -10,12 +9,14 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import date, datetime
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import requests
+from bs4 import BeautifulSoup
 
 try:
     from .normalization import normalize_plan_records
@@ -26,7 +27,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger(__name__)
 
 GQL_URL = "https://www.meetup.com/gql2"
-FIND_PAGE = "https://www.meetup.com/find/?location=es--Madrid&source=EVENTS"
+FIND_PAGE = "https://www.meetup.com/find/es--madrid/"
 MADRID_LAT = 40.42
 MADRID_LON = -3.71
 PAGE_SIZE = 50
@@ -77,6 +78,7 @@ query($first: Int, $after: String) {{
         id
         title
         dateTime
+        endTime
         eventUrl
         eventType
         description
@@ -157,24 +159,18 @@ def _parse_iso(raw: Any) -> str | None:
 def _is_madrid_area(node: dict[str, Any]) -> bool:
     """Filter out online-only events not related to Madrid."""
     venue = node.get("venue") or {}
-    lat = venue.get("lat")
-
-    # Online events with lat far from Madrid (e.g. -8.x) → skip
-    if lat is not None:
+    lat, lon = venue.get("lat"), venue.get("lon")
+    if lat is not None and lon is not None:
         try:
-            if abs(float(lat) - MADRID_LAT) > 2.0:
-                return False
+            return 40.25 <= float(lat) <= 40.60 and -3.92 <= float(lon) <= -3.48
         except (TypeError, ValueError):
-            pass
-
-    city = _clean_text(venue.get("city")).casefold()
-    if city and "madrid" not in city and lat is None:
-        return False
-
-    return True
+            return False
+    return _clean_text(venue.get("city")).casefold() == "madrid"
 
 
 def _is_online_event(node: dict[str, Any]) -> bool:
+    if node.get("isOnline") is True or node.get("eventType") == "ONLINE":
+        return True
     venue = node.get("venue") or {}
     combined = " ".join(
         _clean_text(value)
@@ -270,10 +266,12 @@ def _extract_record(node: dict[str, Any]) -> dict[str, Any] | None:
     group = node.get("group") or {}
     fee = node.get("feeSettings") or {}
     photo = node.get("featuredEventPhoto") or {}
-    rsvps = (node.get("rsvps") or {}).get("totalCount", 0)
+    rsvps = (node.get("rsvps") or {}).get("totalCount") or (node.get("going") or {}).get("totalCount")
 
     event_url = _clean_text(node.get("eventUrl"))
     start_iso = _parse_iso(node.get("dateTime"))
+    if not start_iso or not event_url:
+        return None
 
     # Description cleanup
     raw_desc = _clean_text(node.get("description"))
@@ -291,13 +289,15 @@ def _extract_record(node: dict[str, Any]) -> dict[str, Any] | None:
             pass
 
     # Image
-    image = _clean_text(photo.get("highResUrl") or photo.get("baseUrl")) or None
+    image = _clean_text(photo.get("highResUrl")) or None
 
     # Venue info
     venue_name = _clean_text(venue.get("name")) or None
     venue_city = _clean_text(venue.get("city")) or None
     venue_address = _clean_text(venue.get("address")) or None
-    full_address_parts = [p for p in (venue_address, venue_city) if p]
+    full_address_parts = [venue_address] if venue_address else []
+    if venue_city and venue_city.casefold() not in (venue_address or "").casefold():
+        full_address_parts.append(venue_city)
     full_address = ", ".join(full_address_parts) or venue_name
 
     # Tags from group
@@ -324,7 +324,7 @@ def _extract_record(node: dict[str, Any]) -> dict[str, Any] | None:
         "moneda": currency,
         "es_gratis": price == 0.0 if price is not None else None,
         "fecha_inicio": start_iso,
-        "fecha_fin": start_iso,
+        "fecha_fin": _parse_iso(node.get("endTime")) or start_iso,
         "fechas_disponibles": _dedupe_strings([start_iso]),
         "url": event_url,
         "url_articulo": event_url,
@@ -347,7 +347,7 @@ def _extract_record(node: dict[str, Any]) -> dict[str, Any] | None:
 
 def _fetch_events(session: requests.Session) -> list[dict[str, Any]]:
     """Paginate through recommendedEvents and collect all nodes."""
-    today = date.today()
+    today = datetime.now(MADRID_TZ).date()
     start_date = datetime.combine(today, datetime.min.time(), MADRID_TZ).isoformat()
     query = RECOMMENDED_EVENTS_QUERY_TPL.format(
         lat=MADRID_LAT, lon=MADRID_LON, start_date=start_date
@@ -357,6 +357,8 @@ def _fetch_events(session: requests.Session) -> list[dict[str, Any]]:
     cursor: str | None = None
 
     for page_num in range(1, MAX_PAGES + 1):
+        if page_num > 1:
+            time.sleep(0.5)
         variables: dict[str, Any] = {
             "first": PAGE_SIZE,
             "after": cursor,
@@ -375,8 +377,7 @@ def _fetch_events(session: requests.Session) -> list[dict[str, Any]]:
                 page_num,
                 [e.get("message") for e in data["errors"][:3]],
             )
-            if "data" not in data or not data["data"]:
-                break
+            raise RuntimeError("Meetup returned an incomplete GraphQL response")
 
         rec = (data.get("data") or {}).get("recommendedEvents") or {}
         edges = rec.get("edges") or []
@@ -405,15 +406,33 @@ def _fetch_events(session: requests.Session) -> list[dict[str, Any]]:
 
 # ── main ─────────────────────────────────────────────────────────────────
 
+def _public_nodes(html: bytes) -> list[dict[str, Any]]:
+    state = BeautifulSoup(html, "html.parser").select_one("script#__NEXT_DATA__")
+    props = json.loads(state.string or "{}").get("props", {}).get("pageProps", {}) if state else {}
+    sections = ("eventsInLocation", "todayEvents", "thisWeekendEvents", "topicalEventsMusic",
+                "topicalEventsSocial", "topicalEventsOutdoor", "topicalEventsSports")
+    return list({
+        node["id"]: node
+        for section in sections for node in props.get(section) or []
+        if isinstance(node, dict) and node.get("__typename") == "Event" and node.get("id")
+    }.values())
+
+
 def scrape_meetup() -> list[dict[str, Any]]:
     session = requests.Session()
     session.headers.update(HEADERS)
 
-    # Warm up session cookies
-    log.info("Meetup: warming up session via find page")
-    session.get(FIND_PAGE, timeout=REQUEST_TIMEOUT)
-
-    nodes = _fetch_events(session)
+    listing = session.get(FIND_PAGE, timeout=REQUEST_TIMEOUT)
+    partial_reason = None
+    try:
+        nodes = _fetch_events(session)
+        if not nodes:
+            raise RuntimeError("Meetup GraphQL returned no event nodes")
+    except (requests.RequestException, ValueError, RuntimeError) as error:
+        partial_reason = f"Public Meetup listing only: {error}"
+        log.warning("%s", partial_reason)
+        listing.raise_for_status()
+        nodes = _public_nodes(listing.content)
     log.info("Fetched %d Meetup event nodes", len(nodes))
 
     records: list[dict[str, Any]] = []
@@ -421,6 +440,8 @@ def scrape_meetup() -> list[dict[str, Any]]:
     for node in nodes:
         record = _extract_record(node)
         if record:
+            if partial_reason:
+                record["metadata"]["partial_refresh_reason"] = partial_reason
             records.append(record)
         else:
             skipped += 1
@@ -432,6 +453,8 @@ def scrape_meetup() -> list[dict[str, Any]]:
     )
 
     normalized = normalize_plan_records(records, source=SOURCE_NAME)
+    if not normalized:
+        raise RuntimeError("Meetup returned no current Madrid listings")
     OUTPUT_FILE.write_text(
         json.dumps(normalized, indent=2, ensure_ascii=False), encoding="utf-8"
     )

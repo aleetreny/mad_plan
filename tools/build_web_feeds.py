@@ -10,15 +10,17 @@ from __future__ import annotations
 
 import json
 import unicodedata
-from datetime import date
+from datetime import date, datetime
 from html import unescape
 from pathlib import Path
 from typing import Any
 
 try:
-    from .normalization import is_current_plan_record, is_recent_news_record
+    from .normalization import MADRID_TZ, is_current_plan_record, is_recent_news_record, madrid_today
+    from .pipeline_snapshots import atomic_write, read_records, web_url
 except ImportError:
-    from normalization import is_current_plan_record, is_recent_news_record
+    from normalization import MADRID_TZ, is_current_plan_record, is_recent_news_record, madrid_today
+    from pipeline_snapshots import atomic_write, read_records, web_url
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUTS_DIR = ROOT / "outputs"
@@ -30,13 +32,18 @@ DESCRIPTION_MAX_CHARS = 900
 MAX_SESSIONS = 8
 MAX_SOURCE_LINKS = 6
 
-PLACEHOLDER_IMAGE_TOKENS = ("images.unsplash.com", "source.unsplash.com")
+PLACEHOLDER_IMAGE_TOKENS = (
+    "images.unsplash.com", "source.unsplash.com", "/img/ifema-madrid/rrss-ifema.jpg",
+)
 
 # Madrid metro bounding box: coordinates outside it are either wrong venue
 # data or events genuinely outside the city; both pollute the map.
 MADRID_BOUNDS = {"lat": (40.25, 40.60), "lon": (-3.92, -3.48)}
 
-GENERIC_PLACES = {"madrid", "madrid centro", "centro", "online", "espana", "comunidad de madrid"}
+GENERIC_PLACES = {
+    "madrid", "madrid centro", "centro", "online", "espana", "comunidad de madrid",
+    "varias localizaciones", "varias ubicaciones", "varios espacios", "varias salas",
+}
 
 
 def strip_placeholder_images(events: list[dict]) -> int:
@@ -44,8 +51,8 @@ def strip_placeholder_images(events: list[dict]) -> int:
     stripped = 0
     for event in events:
         image = event.get("imagen") or ""
-        if event.get("imagen_placeholder") or any(
-            token in image for token in PLACEHOLDER_IMAGE_TOKENS
+        if (image and not web_url(image)) or event.get("imagen_placeholder") or any(
+            token in image.lower() for token in PLACEHOLDER_IMAGE_TOKENS
         ):
             event["imagen"] = None
             event.pop("imagen_placeholder", None)
@@ -86,7 +93,9 @@ def _smart_title(title: str) -> str:
 
 
 def _normalize_place_token(value: Any) -> str:
-    text = " ".join(str(value or "").lower().split())
+    text = " ".join(str(value or "").lower().replace(",", " ").split())
+    for suffix in (" españa", " spain"):
+        text = text.removesuffix(suffix)
     return (
         unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().strip(" .,")
     )
@@ -128,20 +137,27 @@ def _slim_sessions(event: dict, today: date) -> list[dict]:
     # for genuinely multi-date plans.
     if event.get("modo_fecha") != "multiple":
         return []
-    sessions = event.get("sesiones") or []
-    future = [
-        session
-        for session in sessions
-        if isinstance(session, dict)
-        and (session.get("fecha") or "") >= today.isoformat()
-    ]
-    return (future or sessions[-1:])[:MAX_SESSIONS]
+    now = datetime.now(MADRID_TZ)
+    future = []
+    for session in event.get("sesiones") or []:
+        day = session.get("fecha") or ""
+        if day < today.isoformat():
+            continue
+        if day == now.date().isoformat() and session.get("datetime"):
+            try:
+                instant = datetime.fromisoformat(session["datetime"])
+                if (instant if instant.tzinfo else instant.replace(tzinfo=MADRID_TZ)) < now:
+                    continue
+            except ValueError:
+                continue
+        future.append(session)
+    return future[:MAX_SESSIONS]
 
 
 def _web_url(value: Any) -> str | None:
     """Only http(s) URLs reach the web feed (drops mailto:, tel:, etc.)."""
     url = str(value or "").strip()
-    if url.lower().startswith(("http://", "https://")):
+    if web_url(url):
         return url
     return None
 
@@ -219,39 +235,65 @@ def slim_event(event: dict, today: date) -> dict:
 
 
 def slim_news(item: dict) -> dict:
+    titulo = _smart_title(_text(item.get("titulo")))
+    resumen = _cap(item.get("resumen"), 280)
+    # normalize_news_records falls back to the headline when a feed has no standfirst.
+    if resumen and resumen.casefold().rstrip(".…") == titulo.casefold().rstrip(".…"):
+        resumen = None
     slim = {
         "id": item.get("id"),
-        "titulo": _smart_title(_text(item.get("titulo"))),
-        "resumen": _cap(item.get("resumen"), 280),
+        "titulo": titulo,
+        "resumen": resumen,
         "imagen": item.get("imagen") or None,
         "fuente": item.get("fuente"),
         "categoria_principal_norm": item.get("categoria_principal_norm"),
-        "url": item.get("url") or None,
+        "url": _web_url(item.get("url")),
         "publicado_en": item.get("publicado_en"),
         "sort_datetime": item.get("sort_datetime"),
     }
     return {key: value for key, value in slim.items() if value not in (None, "")}
 
 
-def build_web_feeds(events: list[dict], news: list[dict]) -> dict:
-    today = date.today()
+def _publication_errors(path: Path, records: list[dict], eligible) -> list[str]:
+    if not records:
+        return [f"{path.name}: empty candidate"]
+    previous_count = sum(1 for record in read_records(path) if eligible(record))
+    ids = {record.get("id") for record in records}
+    errors = []
+    if len(records) < previous_count * 0.70:
+        errors.append(f"{path.name}: {len(records)}/{previous_count} still-current published records")
+    if len(ids) != len(records) or any(
+        not record.get("id") or not record.get("titulo") or not record.get("url")
+        or not record.get("categoria_principal_norm")
+        for record in records
+    ):
+        errors.append(f"{path.name}: duplicate IDs or missing required fields")
+    return errors
 
+
+def build_web_feeds(
+    events: list[dict], news: list[dict], *, publication_errors: list[str] | None = None,
+) -> dict:
+    today = madrid_today()
     current_events = [
         slim_event(event, today)
         for event in events
         if is_current_plan_record(event, today=today)
     ]
     recent_news = [slim_news(item) for item in news if is_recent_news_record(item)]
-
-    EVENTS_WEB_FILE.write_text(
-        json.dumps(current_events, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    NEWS_WEB_FILE.write_text(
-        json.dumps(recent_news, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    return {"events": len(current_events), "news": len(recent_news)}
+    errors = list(publication_errors or [])
+    errors.extend(_publication_errors(EVENTS_WEB_FILE, current_events, is_current_plan_record))
+    errors.extend(_publication_errors(NEWS_WEB_FILE, recent_news, is_recent_news_record))
+    if not errors:
+        # Serialize both before either output moves. A rejected build leaves the
+        # exact web feeds in place and CI commits/publishes only on success.
+        outputs = {
+            EVENTS_WEB_FILE: json.dumps(current_events, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+            NEWS_WEB_FILE: json.dumps(recent_news, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+        }
+        for path, payload in outputs.items():
+            atomic_write(path, payload.encode())
+    return {"events": len(current_events), "news": len(recent_news), "errors": errors}
 
 
 if __name__ == "__main__":
@@ -261,3 +303,5 @@ if __name__ == "__main__":
     news = json.loads(news_source.read_text(encoding="utf-8")) if news_source.exists() else []
     stats = build_web_feeds(events, news)
     print(json.dumps(stats))
+    if stats["errors"]:
+        raise SystemExit(1)

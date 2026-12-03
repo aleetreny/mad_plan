@@ -47,7 +47,7 @@ def main() -> None:
 
             page.goto(base_url, wait_until="domcontentloaded", timeout=30_000)
 
-            page.get_by_text("Qué hacer en Madrid").wait_for(timeout=30_000)
+            page.get_by_role("heading", name="Qué hacer en Madrid, resuelto.").wait_for(timeout=30_000)
             page.locator('[data-testid="search-input"]').wait_for(timeout=30_000)
             page.locator('[data-testid="event-card"]').first.wait_for(timeout=30_000)
 
@@ -80,7 +80,7 @@ def main() -> None:
 
             page.get_by_role("navigation", name="Secciones").get_by_role("button").nth(2).click(timeout=10_000)
             page.wait_for_timeout(500)
-            assert page.get_by_text("Actualidad de Madrid").is_visible(timeout=10_000)
+            assert page.get_by_text("Lo que pasa").first.is_visible(timeout=10_000)
             assert "view=news" in page.url
 
             browser.close()

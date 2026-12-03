@@ -1,7 +1,5 @@
-import { Bookmark, BookmarkCheck, MapPin, Star } from 'lucide-react';
-import { categoryMeta } from '../../domain/madplan/constants';
+import { Bookmark, BookmarkCheck, MapPin } from 'lucide-react';
 import type { MadPlanEvent } from '../../domain/madplan/types';
-import { cn } from '../lib/cn';
 import { CategoryCover } from './CategoryCover';
 
 interface EventCardProps {
@@ -14,114 +12,78 @@ interface EventCardProps {
 }
 
 /**
- * Responsive card: compact horizontal row on phones (thumbnail + text),
- * full vertical card with cover from `sm` upwards.
+ * Tarjeta de cartel: recuadro de tinta, imagen con filete y etiqueta
+ * enmarcada con la fecha. Al pasar por encima se levanta con sombra dura.
+ * En móvil es una fila compacta (miniatura + texto); desde `sm`, vertical.
  */
 export function EventCard({ event, matchScore, inAgenda, onOpen, onToggleAgenda, priority = false }: EventCardProps) {
-  const CategoryIcon = categoryMeta(event.primaryCategory).icon;
   const summary = event.resumen || event.subtitulo || event.descripcion;
+  const relatedCount = event.fuentes_relacionadas ? event.fuentes_relacionadas.length - 1 : 0;
+  const showMatch = matchScore != null && matchScore > 20;
 
   return (
-    <article
-      data-testid="event-card"
-      className="group relative flex overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_6px_24px_rgba(15,10,5,0.06)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_rgba(15,10,5,0.13)] sm:flex-col sm:rounded-3xl"
-    >
+    <article data-testid="event-card" className="card lift group relative flex overflow-hidden sm:flex-col">
       <button
+        type="button"
         onClick={onOpen}
-        className="relative block w-[112px] flex-shrink-0 self-stretch sm:w-full"
+        className="relative block w-[116px] flex-shrink-0 self-stretch overflow-hidden border-r-2 border-foreground sm:w-full sm:border-b-2 sm:border-r-0"
         aria-label={`Ver detalle de ${event.titulo}`}
       >
-        <div className="relative h-full min-h-[122px] overflow-hidden sm:aspect-[16/9] sm:h-auto sm:min-h-0">
+        <div className="relative h-full min-h-[132px] bg-muted sm:aspect-[16/10] sm:h-auto sm:min-h-0">
           <CategoryCover
             src={event.imagen}
             alt=""
             category={event.primaryCategory}
             seed={event.id}
             priority={priority}
-            iconSize={30}
-            className="absolute inset-0 transition-transform duration-500 group-hover:scale-[1.04] sm:static"
+            className="absolute inset-0"
           />
-          <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/55 via-black/10 to-transparent sm:block" />
-
-          <div className="absolute left-3 top-3 hidden flex-wrap gap-1.5 sm:flex">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-              <CategoryIcon className="h-3 w-3" />
-              {event.primaryCategory}
-            </span>
-          </div>
-
-          {event.priceLabel ? (
-            <span
-              className={cn(
-                'absolute right-3 top-3 hidden rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-md sm:inline-block',
-                event.isFree ? 'bg-emerald-500/95 text-white' : 'bg-white/92 text-slate-900',
-              )}
-            >
-              {event.priceLabel}
-            </span>
-          ) : null}
-
-          <div className="absolute bottom-3 left-3 hidden items-center gap-2 sm:flex">
-            <span className="rounded-full bg-white/94 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-900">
-              {event.scheduleLabel}
-            </span>
-            {matchScore && matchScore > 20 ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/95 px-2.5 py-1 text-[11px] font-bold text-primary-foreground">
-                <Star className="h-3 w-3 fill-current" />
-                {matchScore}%
-              </span>
-            ) : null}
-          </div>
         </div>
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2.5 sm:p-4">
-        {/* Línea de fecha/precio solo en el layout compacto móvil */}
-        <p className="text-[11px] font-bold uppercase tracking-wide text-primary sm:hidden">
-          {event.scheduleLabel}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="tag-box max-w-full truncate">{event.scheduleLabel}</span>
           {event.priceLabel ? (
-            <span className={cn('ml-2 normal-case tracking-normal', event.isFree ? 'text-emerald-600' : 'text-muted-foreground')}>
-              {event.priceLabel}
-            </span>
+            event.isFree ? (
+              <span className="tag-free">Gratis</span>
+            ) : (
+              <span className="tabular text-[13px] font-semibold">{event.priceLabel}</span>
+            )
           ) : null}
-        </p>
+        </div>
 
-        <button onClick={onOpen} className="block text-left">
-          <h3 className="line-clamp-2 font-display text-[15px] font-bold leading-snug transition-colors group-hover:text-primary sm:text-[16px]">
+        <button type="button" onClick={onOpen} className="block text-left">
+          <h3 className="title-plan line-clamp-2 text-[16.5px] decoration-2 underline-offset-[3px] group-hover:underline sm:text-[18px]">
             {event.titulo}
           </h3>
         </button>
 
         {summary ? (
-          <p className="line-clamp-2 text-[13px] leading-5 text-muted-foreground max-sm:hidden">{summary}</p>
+          <p className="line-clamp-2 text-[14px] leading-[1.5] text-muted-foreground max-sm:hidden">{summary}</p>
         ) : null}
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-0.5 sm:pt-1">
+        <div className="mt-auto flex items-end justify-between gap-3 pt-1 sm:border-t-2 sm:border-foreground sm:pt-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground sm:text-[13px]">
-              <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-              <span className="line-clamp-1">{event.lugar || event.direccion || 'Madrid'}</span>
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold sm:text-[14px]">
+              <MapPin className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2.5} />
+              <span className="truncate">{event.lugar || event.direccion || 'Madrid'}</span>
             </p>
-            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:text-[11px]">
-              {event.sourceLabel}
-              {event.fuentes_relacionadas && event.fuentes_relacionadas.length > 1
-                ? ` +${event.fuentes_relacionadas.length - 1}`
-                : ''}
+            <p className="label-caps mt-1.5 truncate !text-[10.5px] text-muted-foreground">
+              {event.primaryCategory} · {event.sourceLabel}
+              {relatedCount > 0 ? ` +${relatedCount}` : ''}
+              {showMatch ? <span className="text-foreground"> · {matchScore} % afín</span> : null}
             </p>
           </div>
 
           <button
+            type="button"
             onClick={onToggleAgenda}
             aria-pressed={inAgenda}
             aria-label={inAgenda ? 'Quitar de mi agenda' : 'Guardar en mi agenda'}
-            className={cn(
-              'inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border transition-colors sm:h-10 sm:w-10',
-              inAgenda
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border/80 bg-background text-muted-foreground hover:border-primary/50 hover:text-primary',
-            )}
+            className="icon-btn"
           >
-            {inAgenda ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+            {inAgenda ? <BookmarkCheck className="h-4 w-4" strokeWidth={2.5} /> : <Bookmark className="h-4 w-4" strokeWidth={2.25} />}
           </button>
         </div>
       </div>

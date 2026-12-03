@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type {
   BudgetPreference,
+  DiscoveryDateFilter,
   CompanionMode,
   ThemeMode,
   TimeOfDay,
@@ -60,17 +61,44 @@ export const SOURCE_LABELS: Record<string, string> = {
   fundacion_mapfre: 'Fundación MAPFRE',
   sala_el_sol: 'Sala El Sol',
   gacetin_madrid: 'Gacetín Madrid',
+  somos_madrid: 'Somos Madrid',
+  telemadrid: 'Telemadrid',
+  revista_godot: 'Revista Godot',
+  madrid_secreto_noticias: 'Madrid Secreto',
   rockthesport: 'RockTheSport',
   meetup: 'Meetup',
 };
 
-export interface CategoryMeta {
+export interface CategoryTile {
+  /** Fondo plano de la portada generada. */
+  tile: string;
+  /** Color de la palabra corta. */
+  ink: string;
+  /** Color del cuadrado con sombra dura. */
+  shape: string;
+  /** Color de la sombra dura del cuadrado. */
+  shadow: string;
+}
+
+export interface CategoryMeta extends CategoryTile {
   icon: LucideIcon;
   short: string;
-  /** Gradient stops for the generated cover (dark editorial tones). */
-  from: string;
-  to: string;
 }
+
+/**
+ * Combinaciones de los tres primarios sobre papel y tinta, como los bloques
+ * del cartel: un fondo, un cuadrado de otro color con sombra dura y la palabra.
+ */
+const TILE = {
+  AZUL_AMARILLO: { tile: '#2362ab', ink: '#f1e6c8', shape: '#f1b91e', shadow: '#0e0e0e' },
+  AMARILLO_ROJO: { tile: '#f1b91e', ink: '#0e0e0e', shape: '#cc3a2c', shadow: '#0e0e0e' },
+  ROJO_CREMA: { tile: '#cc3a2c', ink: '#f1e6c8', shape: '#f1e6c8', shadow: '#0e0e0e' },
+  CREMA_AZUL: { tile: '#e6d8b1', ink: '#0e0e0e', shape: '#2362ab', shadow: '#0e0e0e' },
+  TINTA_AMARILLO: { tile: '#0e0e0e', ink: '#f1e6c8', shape: '#f1b91e', shadow: '#cc3a2c' },
+  CREMA_ROJO: { tile: '#e6d8b1', ink: '#0e0e0e', shape: '#cc3a2c', shadow: '#0e0e0e' },
+  AZUL_CREMA: { tile: '#2362ab', ink: '#f1e6c8', shape: '#f1e6c8', shadow: '#0e0e0e' },
+  AMARILLO_AZUL: { tile: '#f1b91e', ink: '#0e0e0e', shape: '#2362ab', shadow: '#0e0e0e' },
+} satisfies Record<string, CategoryTile>;
 
 /**
  * Visual identity for the 18 canonical categories produced by
@@ -78,31 +106,30 @@ export interface CategoryMeta {
  * deterministic cover built from this palette, so the grid stays uniform.
  */
 export const CATEGORY_META: Record<string, CategoryMeta> = {
-  'Música y Conciertos': { icon: Music, short: 'Música', from: '#7c3aed', to: '#312e81' },
-  'Arte y Exposiciones': { icon: Palette, short: 'Arte', from: '#e11d48', to: '#7f1d1d' },
-  'Teatro y Danza': { icon: Drama, short: 'Teatro', from: '#c026d3', to: '#581c87' },
-  'Cine': { icon: Clapperboard, short: 'Cine', from: '#0f766e', to: '#134e4a' },
-  'Gastronomía': { icon: UtensilsCrossed, short: 'Gastro', from: '#ea580c', to: '#7c2d12' },
-  'Deportes y Aventura': { icon: Trophy, short: 'Deporte', from: '#16a34a', to: '#14532d' },
-  'Vida Nocturna': { icon: MoonStar, short: 'Noche', from: '#4f46e5', to: '#1e1b4b' },
-  'Familia e Infantil': { icon: Baby, short: 'Familia', from: '#f59e0b', to: '#92400e' },
-  'Talleres y Cursos': { icon: GraduationCap, short: 'Talleres', from: '#0891b2', to: '#164e63' },
-  'Conferencias y Charlas': { icon: MicVocal, short: 'Charlas', from: '#64748b', to: '#1e293b' },
-  'Naturaleza y Aire Libre': { icon: TreePine, short: 'Aire libre', from: '#65a30d', to: '#365314' },
-  'Bienestar y Salud': { icon: HeartPulse, short: 'Bienestar', from: '#0d9488', to: '#115e59' },
-  'Visitas y Rutas': { icon: Footprints, short: 'Rutas', from: '#b45309', to: '#78350f' },
-  'Ciencia y Tecnología': { icon: FlaskConical, short: 'Ciencia', from: '#2563eb', to: '#1e3a8a' },
-  'Mercados y Ferias': { icon: Store, short: 'Mercados', from: '#d97706', to: '#713f12' },
-  'Comunidad y Social': { icon: HeartHandshake, short: 'Comunidad', from: '#db2777', to: '#831843' },
-  'Lectura y Literatura': { icon: BookOpen, short: 'Lectura', from: '#9333ea', to: '#4c1d95' },
-  'Ocio y Entretenimiento': { icon: PartyPopper, short: 'Ocio', from: '#dc2626', to: '#7f1d1d' },
+  'Música y Conciertos': { icon: Music, short: 'Música', ...TILE.AZUL_AMARILLO },
+  'Arte y Exposiciones': { icon: Palette, short: 'Arte', ...TILE.AMARILLO_ROJO },
+  'Teatro y Danza': { icon: Drama, short: 'Teatro', ...TILE.ROJO_CREMA },
+  'Cine': { icon: Clapperboard, short: 'Cine', ...TILE.TINTA_AMARILLO },
+  'Gastronomía': { icon: UtensilsCrossed, short: 'Gastro', ...TILE.CREMA_ROJO },
+  'Deportes y Aventura': { icon: Trophy, short: 'Deporte', ...TILE.AMARILLO_AZUL },
+  'Vida Nocturna': { icon: MoonStar, short: 'Noche', ...TILE.TINTA_AMARILLO },
+  'Familia e Infantil': { icon: Baby, short: 'Familia', ...TILE.CREMA_AZUL },
+  'Talleres y Cursos': { icon: GraduationCap, short: 'Talleres', ...TILE.AZUL_CREMA },
+  'Conferencias y Charlas': { icon: MicVocal, short: 'Charlas', ...TILE.CREMA_AZUL },
+  'Naturaleza y Aire Libre': { icon: TreePine, short: 'Aire libre', ...TILE.AMARILLO_AZUL },
+  'Bienestar y Salud': { icon: HeartPulse, short: 'Bienestar', ...TILE.CREMA_ROJO },
+  'Visitas y Rutas': { icon: Footprints, short: 'Rutas', ...TILE.ROJO_CREMA },
+  'Ciencia y Tecnología': { icon: FlaskConical, short: 'Ciencia', ...TILE.AZUL_AMARILLO },
+  'Mercados y Ferias': { icon: Store, short: 'Mercados', ...TILE.AMARILLO_ROJO },
+  'Comunidad y Social': { icon: HeartHandshake, short: 'Comunidad', ...TILE.AZUL_CREMA },
+  'Lectura y Literatura': { icon: BookOpen, short: 'Lectura', ...TILE.CREMA_AZUL },
+  'Ocio y Entretenimiento': { icon: PartyPopper, short: 'Ocio', ...TILE.ROJO_CREMA },
 };
 
 export const FALLBACK_CATEGORY_META: CategoryMeta = {
   icon: Landmark,
   short: 'Madrid',
-  from: '#c96f2d',
-  to: '#78350f',
+  ...TILE.TINTA_AMARILLO,
 };
 
 export function categoryMeta(category?: string | null): CategoryMeta {
@@ -175,7 +202,8 @@ export const THEME_META: Record<TimeOfDay, { label: string; accent: string }> = 
   night: { label: 'Noche', accent: 'Noche de Gran Vía' },
 };
 
-export const THEME_MODES: ThemeMode[] = ['auto', 'morning', 'afternoon', 'evening', 'night'];
+/** Modos que ofrece el selector: automático, día y noche (mañana, tarde y atardecer comparten paleta). */
+export const THEME_MODES: ThemeMode[] = ['auto', 'morning', 'night'];
 
 export const BUDGET_LABELS: Record<Exclude<BudgetPreference, null>, string> = {
   free: 'Solo gratis',
@@ -188,4 +216,13 @@ export const COMPANION_LABELS: Record<Exclude<CompanionMode, null>, string> = {
   pair: 'En pareja',
   friends: 'Con amigos',
   family: 'En familia',
+};
+
+export const DATE_FILTER_LABELS: Record<DiscoveryDateFilter, string> = {
+  all: 'Cuando sea',
+  today: 'Hoy',
+  tomorrow: 'Mañana',
+  weekend: 'Finde',
+  week: '7 días',
+  month: 'Este mes',
 };

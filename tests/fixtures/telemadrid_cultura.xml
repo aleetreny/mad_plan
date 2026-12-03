@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title><![CDATA[Telemadrid - Cultura]]></title>
+    <link><![CDATA[https://www.telemadrid.es/noticias/cultura/]]></link>
+    <item>
+      <title><![CDATA[La magia de la Navidad se sube al escenario del Teatro Calderón]]></title>
+      <link><![CDATA[https://www.telemadrid.es/noticias/cultura/magia-navidad-teatro-calderon_1_2855001.html]]></link>
+      <description><![CDATA[Un viaje para soñar en familia que estará en cartel hasta el 4 de enero
+]]></description>
+      <guid isPermaLink="true"><![CDATA[https://www.telemadrid.es/noticias/cultura/magia-navidad-teatro-calderon_1_2855001.html]]></guid>
+      <pubDate><![CDATA[{{RFC_DAY1}}]]></pubDate>
+      <media:content url="https://static.telemadrid.es/clip/1111_source-aspect-ratio_default_0.jpg" type="image/jpeg"/>
+      <media:thumbnail url="https://static.telemadrid.es/clip/1111_source-aspect-ratio_default_0.jpg" width="1600" height="900"/>
+      <media:keywords><![CDATA[Teatro musical,madrid,Musicales]]></media:keywords>
+    </item>
+    <item>
+      <title><![CDATA[Granada, elegida Capital Europea de la Cultura 2031]]></title>
+      <link><![CDATA[https://www.telemadrid.es/noticias/cultura/granada-capital-europea-cultura_1_2856508.html]]></link>
+      <description><![CDATA[España será por quinta vez Capital de la Cultura
+]]></description>
+      <pubDate><![CDATA[{{RFC_DAY1}}]]></pubDate>
+      <media:content url="https://static.telemadrid.es/clip/2222_source-aspect-ratio_default_0.jpg" type="image/jpeg"/>
+      <media:keywords><![CDATA[Granada,Andalucía]]></media:keywords>
+    </item>
+    <item>
+      <title><![CDATA[El Museo del Prado dedica una exposición a Mariana de Austria]]></title>
+      <link><![CDATA[https://www.telemadrid.es/noticias/cultura/museo-prado-exposicion-mariana-austria_1_2850001.html]]></link>
+      <description><![CDATA[]]></description>
+      <pubDate><![CDATA[{{RFC_DAY2}}]]></pubDate>
+      <media:content url="https://static.telemadrid.es/clip/3333_source-aspect-ratio_default_0.jpg" type="image/jpeg"/>
+      <media:keywords><![CDATA[Exposición,Museo del Prado]]></media:keywords>
+    </item>
+    <item>
+      <title><![CDATA[El árbol del Rockefeller Center brilla con su estrella navideña]]></title>
+      <link><![CDATA[https://www.telemadrid.es/noticias/internacional/arbol-rockefeller-center_1_2856600.html]]></link>
+      <description><![CDATA[La gala de encendido reunió a miles de personas en Nueva York
+]]></description>
+      <pubDate><![CDATA[{{RFC_DAY1}}]]></pubDate>
+      <media:keywords><![CDATA[Navidad,Árbol de Navidad]]></media:keywords>
+    </item>
+    <item>
+      <title><![CDATA[Madrid, arte más allá de los grandes museos]]></title>
+      <link><![CDATA[https://www.telemadrid.es/experimenta-madrid/madrid-arte-grandes-museos_1_2770309.html]]></link>
+      <description><![CDATA[Las galerías de arte de Madrid se organizan en ocho rutas
+]]></description>
+      <pubDate><![CDATA[{{RFC_DAY2}}]]></pubDate>
+      <media:keywords><![CDATA[Contenido Patrocinado,Arte,Exposición]]></media:keywords>
+    </item>
+    <item>
+      <title><![CDATA[Ayuso confirma que aspirará a ser reelegida como presidenta del PP de Madrid]]></title>
+      <link><![CDATA[https://www.telemadrid.es/noticias/madrid/ayuso-reelegida-presidenta-pp_1_2856700.html]]></link>
+      <description><![CDATA[]]></description>
+      <pubDate><![CDATA[{{RFC_DAY1}}]]></pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Muere Michael Caine, leyenda del cine británico, a los 93 años]]></title>
+      <link><![CDATA[https://www.telemadrid.es/noticias/cultura/muere-michael-caine-leyenda-cine_1_2852280.html]]></link>
+      <description><![CDATA[El actor, ganador de dos premios Oscar, rodó en Madrid varias películas
+]]></description>
+      <pubDate><![CDATA[{{RFC_DAY3}}]]></pubDate>
+      <media:keywords><![CDATA[Obituario,Cine]]></media:keywords>
+    </item>
+  </channel>
+</rss>

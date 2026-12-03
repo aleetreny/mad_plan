@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Blog cultural de Madrid</title>
+  <link href="https://blog.example.org/"/>
+  <entry>
+    <id>tag:blog.example.org,2026:post-7</id>
+    <title type="html">Ruta por los belenes del centro de Madrid</title>
+    <link rel="alternate" href="https://blog.example.org/ruta-belenes-centro"/>
+    <link rel="enclosure" href="https://blog.example.org/podcast.mp3"/>
+    <published>{{ISO_DAY2_UTC}}</published>
+    <updated>{{ISO_DAY1_UTC}}</updated>
+    <summary type="html">&lt;p&gt;Siete nacimientos gratuitos entre Sol y el Palacio Real, con horarios y cómo llegar.&lt;/p&gt;</summary>
+    <media:thumbnail url="https://blog.example.org/media/belen-sol.jpg" width="1280"/>
+    <category term="Navidad"/>
+    <author><name>Ana</name></author>
+  </entry>
+</feed>

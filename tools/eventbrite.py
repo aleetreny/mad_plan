@@ -9,9 +9,11 @@ Output: eventos_eventbrite.json
 
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import cloudscraper
 import requests
@@ -70,6 +72,8 @@ DETAIL_IMAGE_CACHE: dict[str, str | None] = {}
 
 def _extract_price(info: dict) -> tuple[float | None, str | None]:
     """Extract lowest price and currency from LD+JSON offers."""
+    if info.get("isAccessibleForFree") is True:
+        return 0.0, "EUR"
     offers = info.get("offers")
     if not offers:
         return None, None
@@ -83,7 +87,9 @@ def _extract_price(info: dict) -> tuple[float | None, str | None]:
     prices = []
     currency = None
     for offer in offers:
-        p = offer.get("price")
+        if not isinstance(offer, dict):
+            continue
+        p = offer.get("price") if offer.get("price") is not None else offer.get("lowPrice")
         if p is not None:
             try:
                 prices.append(float(p))
@@ -133,41 +139,27 @@ def _pick_first_real_image(candidates: list[str | None]) -> str | None:
     return None
 
 
-def _walk_eventbrite_values(value: Any):
-    if isinstance(value, str):
-        text = value.strip()
-        if text:
-            yield text
-        return
-
-    if isinstance(value, list):
-        for item in value:
-            yield from _walk_eventbrite_values(item)
-        return
-
-    if isinstance(value, dict):
-        for item in value.values():
-            yield from _walk_eventbrite_values(item)
-
-
-def _extract_eventbrite_page_props_image(page_props: Any) -> str | None:
-    seen: set[str] = set()
-    for candidate in _walk_eventbrite_values(page_props):
-        if candidate in seen or not candidate.startswith("http"):
+def _listing_events(soup: BeautifulSoup) -> dict[str, dict]:
+    for script in soup.find_all("script"):
+        text = script.string or ""
+        assignment = re.search(r"window\.__SERVER_DATA__\s*=\s*", text)
+        if not assignment:
             continue
-        seen.add(candidate)
+        try:
+            state, _ = json.JSONDecoder().raw_decode(text[assignment.end():])
+        except (ValueError, TypeError):
+            return {}
+        results = state.get("search_data", {}).get("events", {}).get("results") or []
+        return {str(item["id"]): item for item in results if item.get("id")}
+    return {}
 
-        lowered = candidate.casefold()
-        if _is_generic_image(candidate):
-            continue
-        if (
-            "img.evbuc.com" in lowered
-            or "cdn.evbuc.com/images/" in lowered
-            or lowered.endswith((".jpg", ".jpeg", ".png", ".webp"))
-            or any(token in lowered for token in (".jpg?", ".jpeg?", ".png?", ".webp?"))
-        ):
-            return candidate
-    return None
+
+def _listing_date(item: dict, prefix: str, fallback: str | None) -> str | None:
+    day = item.get(f"{prefix}_date")
+    clock = item.get(f"{prefix}_time")
+    if day and clock and item.get("timezone") == "Europe/Madrid" and not item.get(f"hide_{prefix}_date"):
+        return f"{day}T{clock}"
+    return fallback
 
 
 def _extract_eventbrite_detail_image(session: requests.Session, url: str | None) -> str | None:
@@ -189,18 +181,14 @@ def _extract_eventbrite_detail_image(session: requests.Session, url: str | None)
             context = page_props.get("context", {})
             basic_info = context.get("basicInfo") or {}
             gallery = context.get("gallery") or {}
-            organizer = basic_info.get("organizer") or {}
             candidates = [
                 _extract_eventbrite_image(basic_info.get("image")),
                 *[
                     _extract_eventbrite_image(item)
                     for item in gallery.get("images") or []
                 ],
-                _extract_eventbrite_image(organizer.get("image")),
             ]
             image = _pick_first_real_image(candidates)
-            if not image:
-                image = _extract_eventbrite_page_props_image(page_props)
     except (requests.RequestException, json.JSONDecodeError, TypeError, ValueError):
         image = None
 
@@ -213,7 +201,7 @@ def scrape_eventbrite() -> list[dict]:
     # cloudscraper: Eventbrite rechaza requests planos desde IPs de datacenter
     session = cloudscraper.create_scraper()
     session.headers.update(HEADERS)
-    seen_urls: set[str] = set()
+    seen_ids: set[str] = set()
     events: list[dict] = []
 
     for nombre, slug in CATEGORIAS.items():
@@ -232,6 +220,7 @@ def scrape_eventbrite() -> list[dict]:
 
             soup = BeautifulSoup(res.text, "html.parser")
             scripts = soup.find_all("script", type="application/ld+json")
+            listing_events = _listing_events(soup)
 
             page_count = 0
             for s in scripts:
@@ -244,18 +233,30 @@ def scrape_eventbrite() -> list[dict]:
                 for entry in items:
                     info = entry.get("item", {})
                     link = info.get("url")
-                    if not link or link in seen_urls:
+                    event_match = re.search(r"(\d+)$", urlsplit(link).path.rstrip("/")) if isinstance(link, str) else None
+                    if not event_match or (event_id := event_match[1]) in seen_ids:
                         continue
-                    seen_urls.add(link)
+                    listing = listing_events.get(event_id, {})
+                    if listing.get("is_cancelled") or listing.get("is_online_event"):
+                        continue
+                    seen_ids.add(event_id)
 
                     loc = info.get("location", {})
                     geo = loc.get("geo", {})
                     addr = loc.get("address", {})
                     price, currency = _extract_price(info)
-                    image = info.get("image") or _extract_eventbrite_detail_image(session, link)
+                    image = _pick_first_real_image([
+                        _extract_eventbrite_image(info.get("image")),
+                        _extract_eventbrite_image(listing.get("image")),
+                    ])
+                    if not image:
+                        time.sleep(0.5)
+                        image = _extract_eventbrite_detail_image(session, link)
+                    start = _listing_date(listing, "start", info.get("startDate"))
+                    end = _listing_date(listing, "end", info.get("endDate")) or start
 
                     events.append({
-                        "id": link.split("-")[-1] if link else None,
+                        "id": event_id,
                         "titulo": info.get("name"),
                         "precio": price,
                         "moneda": currency,
@@ -265,13 +266,13 @@ def scrape_eventbrite() -> list[dict]:
                             or "Madrid",
                         "latitud": geo.get("latitude"),
                         "longitud": geo.get("longitude"),
-                        "fecha_inicio": info.get("startDate"),
-                        "fecha_fin": info.get("endDate"),
-                        "fechas_disponibles": sorted({
-                            dt for dt in [info.get("startDate"), info.get("endDate")] if dt
-                        }),
+                        "fecha_inicio": start,
+                        "fecha_fin": end,
+                        "fechas_disponibles": [start] if start else [],
+                        "hora_explicita": bool(listing.get("start_time") and listing.get("timezone") == "Europe/Madrid"),
                         "categorias": [nombre],
                         "url": link,
+                        "url_compra": listing.get("tickets_url"),
                         "imagen": image,
                         "descripcion": (info.get("description") or "")[:500],
                         "fuente": "eventbrite",

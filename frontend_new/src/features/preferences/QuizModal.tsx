@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
-import { BUDGET_LABELS, COMPANION_LABELS, ZONES } from '../../domain/madplan/constants';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import { BUDGET_LABELS, COMPANION_LABELS, VIBE_META, ZONES } from '../../domain/madplan/constants';
 import type { BudgetPreference, CompanionMode, VibeMode } from '../../domain/madplan/types';
 import { cn } from '../../shared/lib/cn';
 
@@ -27,14 +27,58 @@ const INTEREST_OPTIONS = [
   'Familia',
 ] as const;
 
-const VIBE_OPTIONS: Array<{ key: Exclude<VibeMode, null>; label: string; emoji: string }> = [
-  { key: 'cultural', label: 'Cultural', emoji: '🎨' },
-  { key: 'fiesta', label: 'Fiesta', emoji: '🎶' },
-  { key: 'relax', label: 'Relax', emoji: '🌿' },
-  { key: 'foodie', label: 'Foodie', emoji: '🍷' },
-  { key: 'aventura', label: 'Aventura', emoji: '🏃' },
-  { key: 'familiar', label: 'Familiar', emoji: '👨‍👩‍👧' },
+const STEPS = [
+  { title: '¿Qué te apetece de verdad?', hint: 'Elige todo lo que quieras.' },
+  { title: '¿Qué energía buscas hoy?', hint: 'Una sola: la que más te pida el cuerpo.' },
+  { title: '¿Cómo va el presupuesto?', hint: 'Lo usamos para ordenar, no para esconder planes.' },
+  { title: '¿Con quién sales?', hint: 'Cambia qué planes suben arriba.' },
+  { title: '¿Qué zonas te vienen mejor?', hint: 'Una o varias. Los planes cerca suben.' },
 ];
+
+/** Respuesta del cuestionario: celda enmarcada; elegida = bloque azul. */
+function Answer({
+  selected,
+  onClick,
+  title,
+  description,
+  multiple = false,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  title: string;
+  description?: string;
+  multiple?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role={multiple ? 'checkbox' : 'radio'}
+      aria-checked={selected}
+      onClick={onClick}
+      className={cn(
+        'relative flex min-h-[80px] flex-col border-2 border-foreground p-4 pr-11 text-left transition-colors duration-120',
+        selected ? 'bg-azul text-cream' : 'bg-card text-foreground hover:bg-muted',
+      )}
+    >
+      <span className="display-caps text-[18px]">{title}</span>
+      {description ? (
+        <span className={cn('mt-2 text-[14px] leading-snug', selected ? 'text-cream/85' : 'text-muted-foreground')}>
+          {description}
+        </span>
+      ) : null}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute right-3.5 top-3.5 grid h-6 w-6 place-items-center border-2',
+          multiple ? '' : 'rounded-full',
+          selected ? 'border-cream bg-amarillo text-ink' : 'border-foreground',
+        )}
+      >
+        {selected ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
+      </span>
+    </button>
+  );
+}
 
 export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
   const [step, setStep] = useState(0);
@@ -44,10 +88,6 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
   const [companion, setCompanion] = useState<CompanionMode>(null);
   const [zones, setZones] = useState<string[]>([]);
 
-  if (!open) return null;
-
-  const progress = ((step + 1) / 5) * 100;
-
   function reset() {
     setStep(0);
     setInterests([]);
@@ -56,6 +96,29 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
     setCompanion(null);
     setZones([]);
   }
+
+  function close() {
+    onClose();
+    reset();
+  }
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onKeyDown(keyEvent: KeyboardEvent) {
+      if (keyEvent.key === 'Escape') {
+        onClose();
+        setStep(0);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
 
   function finish() {
     onFinish({ interests, vibe, budget, companion, zones });
@@ -69,181 +132,149 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
     Boolean(companion),
     zones.length > 0,
   ][step];
+  const last = step === STEPS.length - 1;
 
   return (
-    <>
-      <div className="anim-fade-in fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={() => { onClose(); reset(); }}>
-        <div
-          className="anim-fade-up relative w-full max-w-2xl overflow-hidden rounded-[32px] bg-background shadow-[0_30px_90px_rgba(0,0,0,0.34)]"
-          onClick={(event) => event.stopPropagation()}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Quiz de preferencias"
-        >
-          <div className="h-1.5 bg-muted">
-            <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progress}%` }} />
+    <div className="anim-fade-in fixed inset-0 z-[1200] flex items-end justify-center bg-ink/60 sm:items-center sm:p-6" onClick={close}>
+      <div
+        className="anim-sheet relative flex max-h-[94dvh] w-full max-w-[880px] flex-col overflow-hidden border-t-[3px] border-foreground bg-background text-foreground sm:border-[3px] sm:shadow-[10px_10px_0_var(--foreground)]"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quiz-title"
+      >
+        <div className="flex items-center justify-between gap-4 bg-foreground px-5 py-3.5 text-background sm:px-8">
+          <p className="display-caps text-[17px]">Tu Madrid ideal</p>
+          <button
+            type="button"
+            onClick={close}
+            className="grid h-10 w-10 place-items-center border-2 border-background hover:bg-background hover:text-foreground"
+            aria-label="Cerrar cuestionario"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 pb-6 pt-6 sm:px-8 sm:pt-7">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="tag-box tabular">
+              Pregunta {step + 1} de {STEPS.length}
+            </p>
+            <div className="flex gap-2" aria-hidden="true">
+              {STEPS.map((_, index) => (
+                <span
+                  key={index}
+                  className={cn(
+                    'h-3.5 w-3.5 border-2 border-foreground transition-colors duration-150',
+                    index === step ? 'bg-hot !border-hot' : index < step ? 'bg-foreground' : 'bg-transparent',
+                  )}
+                />
+              ))}
+            </div>
           </div>
-          <div className="p-6 sm:p-7">
-            <button onClick={() => { onClose(); reset(); }} className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted/60" aria-label="Cerrar quiz">
-              <X className="h-5 w-5" />
-            </button>
 
-            <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary/80">Quiz editorial</p>
-              <div className="mt-3 flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-display font-bold">Afinamos tu Madrid ideal</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">Cinco pasos para que las recomendaciones tengan sentido real, no solo estética.</p>
-                </div>
-                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
-                  Paso {step + 1} de 5
-                </span>
+          <h2 id="quiz-title" className="display-caps mt-5 text-[32px] sm:text-[44px]">
+            {STEPS[step].title}
+          </h2>
+          <p className="mt-3 text-[16px] text-muted-foreground">{STEPS[step].hint}</p>
+
+          <div className="mt-6">
+            {step === 0 ? (
+              <div role="group" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-3">
+                {INTEREST_OPTIONS.map((option) => {
+                  const selected = interests.includes(option);
+                  return (
+                    <Answer
+                      key={option}
+                      multiple
+                      selected={selected}
+                      title={option}
+                      onClick={() =>
+                        setInterests((current) =>
+                          selected ? current.filter((item) => item !== option) : [...current, option],
+                        )
+                      }
+                    />
+                  );
+                })}
               </div>
-            </div>
+            ) : null}
 
-            <div className="min-h-[320px]">
-              {step === 0 ? (
-                <div>
-                  <h3 className="text-xl font-display font-bold">¿Qué te apetece de verdad?</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Puedes elegir varias opciones.</p>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    {INTEREST_OPTIONS.map((option) => {
-                      const selected = interests.includes(option);
-                      return (
-                        <button
-                          key={option}
-                          onClick={() => setInterests((current) => selected ? current.filter((item) => item !== option) : [...current, option])}
-                          className={cn(
-                            'rounded-[24px] border border-border/70 p-4 text-left transition-colors',
-                            selected ? 'border-primary bg-primary/10' : 'bg-card/75 hover:border-primary/45',
-                          )}
-                        >
-                          <p className="text-base font-semibold">{option}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
-              {step === 1 ? (
-                <div>
-                  <h3 className="text-xl font-display font-bold">¿Qué energía buscas hoy?</h3>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    {VIBE_OPTIONS.map((option) => (
-                      <button
-                        key={option.key}
-                        onClick={() => setVibe(option.key)}
-                        className={cn(
-                          'rounded-[24px] border border-border/70 p-4 text-left transition-colors',
-                          vibe === option.key ? 'border-primary bg-primary/10' : 'bg-card/75 hover:border-primary/45',
-                        )}
-                      >
-                        <p className="text-2xl">{option.emoji}</p>
-                        <p className="mt-2 text-base font-semibold">{option.label}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {step === 2 ? (
-                <div>
-                  <h3 className="text-xl font-display font-bold">¿Cómo va el presupuesto?</h3>
-                  <div className="mt-5 grid gap-3">
-                    {(Object.entries(BUDGET_LABELS) as Array<[Exclude<BudgetPreference, null>, string]>).map(([key, label]) => (
-                      <button
-                        key={key}
-                        onClick={() => setBudget(key)}
-                        className={cn(
-                          'rounded-[24px] border border-border/70 p-4 text-left transition-colors',
-                          budget === key ? 'border-primary bg-primary/10' : 'bg-card/75 hover:border-primary/45',
-                        )}
-                      >
-                        <p className="text-base font-semibold">{label}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {step === 3 ? (
-                <div>
-                  <h3 className="text-xl font-display font-bold">¿Con quién sales?</h3>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    {(Object.entries(COMPANION_LABELS) as Array<[Exclude<CompanionMode, null>, string]>).map(([key, label]) => (
-                      <button
-                        key={key}
-                        onClick={() => setCompanion(key)}
-                        className={cn(
-                          'rounded-[24px] border border-border/70 p-4 text-left transition-colors',
-                          companion === key ? 'border-primary bg-primary/10' : 'bg-card/75 hover:border-primary/45',
-                        )}
-                      >
-                        <p className="text-base font-semibold">{label}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {step === 4 ? (
-                <div>
-                  <h3 className="text-xl font-display font-bold">¿Qué zonas te vienen mejor?</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">Elige una o varias áreas para ajustar los resultados.</p>
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {ZONES.map((zone) => {
-                      const selected = zones.includes(zone.name);
-                      return (
-                        <button
-                          key={zone.name}
-                          onClick={() => setZones((current) => selected ? current.filter((item) => item !== zone.name) : [...current, zone.name])}
-                          className={cn(
-                            'rounded-full border border-border/70 px-4 py-2 text-sm font-semibold transition-colors',
-                            selected ? 'border-primary bg-primary text-primary-foreground' : 'bg-card/75 hover:border-primary/45',
-                          )}
-                        >
-                          {zone.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mt-6 flex items-center gap-3">
-              {step > 0 ? (
-                <button onClick={() => setStep((current) => current - 1)} className="inline-flex items-center gap-2 rounded-full border border-border/80 px-5 py-3 text-sm font-semibold hover:bg-muted/60">
-                  <ChevronLeft className="h-4 w-4" />
-                  Atrás
-                </button>
-              ) : null}
-              <button
-                onClick={() => {
-                  if (step === 4) finish();
-                  else setStep((current) => current + 1);
-                }}
-                disabled={!canContinue}
-                className="ml-auto inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {step === 4 ? (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Ver recomendaciones
-                  </>
-                ) : (
-                  <>
-                    Siguiente
-                    <ChevronRight className="h-4 w-4" />
-                  </>
+            {step === 1 ? (
+              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-3">
+                {(Object.entries(VIBE_META) as Array<[Exclude<VibeMode, null>, (typeof VIBE_META)[keyof typeof VIBE_META]]>).map(
+                  ([key, meta]) => (
+                    <Answer
+                      key={key}
+                      selected={vibe === key}
+                      title={meta.label}
+                      description={meta.description}
+                      onClick={() => setVibe(key)}
+                    />
+                  ),
                 )}
-              </button>
-            </div>
+              </div>
+            ) : null}
+
+            {step === 2 ? (
+              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-3">
+                {(Object.entries(BUDGET_LABELS) as Array<[Exclude<BudgetPreference, null>, string]>).map(([key, label]) => (
+                  <Answer key={key} selected={budget === key} title={label} onClick={() => setBudget(key)} />
+                ))}
+              </div>
+            ) : null}
+
+            {step === 3 ? (
+              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-2">
+                {(Object.entries(COMPANION_LABELS) as Array<[Exclude<CompanionMode, null>, string]>).map(([key, label]) => (
+                  <Answer key={key} selected={companion === key} title={label} onClick={() => setCompanion(key)} />
+                ))}
+              </div>
+            ) : null}
+
+            {step === 4 ? (
+              <div role="group" aria-labelledby="quiz-title" className="flex flex-wrap gap-2">
+                {ZONES.map((zone) => {
+                  const selected = zones.includes(zone.name);
+                  return (
+                    <button
+                      key={zone.name}
+                      type="button"
+                      onClick={() =>
+                        setZones((current) =>
+                          selected ? current.filter((item) => item !== zone.name) : [...current, zone.name],
+                        )
+                      }
+                      aria-pressed={selected}
+                      className="chip !min-h-[44px] !px-4"
+                    >
+                      {zone.name}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         </div>
+
+        <div className="flex items-center gap-3 border-t-[3px] border-foreground px-5 py-4 sm:px-8">
+          {step > 0 ? (
+            <button type="button" onClick={() => setStep((current) => current - 1)} className="btn btn-outline">
+              <ArrowLeft className="h-5 w-5" />
+              Atrás
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => (last ? finish() : setStep((current) => current + 1))}
+            disabled={!canContinue}
+            className="btn btn-ink ml-auto min-w-[200px]"
+          >
+            {last ? 'Ver mis planes' : 'Siguiente'}
+            <ArrowRight className="h-5 w-5" />
+          </button>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
-

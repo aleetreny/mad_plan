@@ -62,7 +62,7 @@ export function scoreEvent(event: MadPlanEvent, profile: UserProfile): number {
   return Math.max(0, Math.min(99, score));
 }
 
-function matchesDateFilter(event: MadPlanEvent, filter: DiscoveryDateFilter): boolean {
+export function matchesDateFilter(event: MadPlanEvent, filter: DiscoveryDateFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'today') return event.isToday || event.isOngoing;
   if (filter === 'tomorrow') return event.isTomorrow;
@@ -222,4 +222,32 @@ export function hasActiveFilters(state: DiscoveryState): boolean {
 
 export function nextShowCount(current: number): number {
   return current + PAGE_SIZE;
+}
+
+/**
+ * Próximos planes con hora que empiezan a partir de `now` (hoy y, si no
+ * quedan suficientes, mañana), para el panel «Empieza pronto».
+ */
+export function deriveStartingSoon(events: MadPlanEvent[], now = new Date(), limit = 7): MadPlanEvent[] {
+  const horizon = now.getTime() + 30 * 3600000;
+  const seenTitles = new Set<string>();
+  const perSlot = new Map<string, number>();
+  return events
+    .filter((event) => {
+      if (event.isOngoing || !event.startTime || !event.primaryDate) return false;
+      const start = event.primaryDate.getTime();
+      return start >= now.getTime() - 10 * 60000 && start <= horizon;
+    })
+    .sort((left, right) => (left.primaryDate?.getTime() ?? 0) - (right.primaryDate?.getTime() ?? 0))
+    .filter((event) => {
+      // Un mismo ciclo con varias salas a la misma hora ocuparía todo el panel,
+      // y a las en punto empiezan decenas: máximo dos por franja horaria.
+      const key = event.titulo.toLocaleLowerCase('es-ES').slice(0, 40);
+      const slot = event.startTime ?? '';
+      if (seenTitles.has(key) || (perSlot.get(slot) ?? 0) >= 2) return false;
+      seenTitles.add(key);
+      perSlot.set(slot, (perSlot.get(slot) ?? 0) + 1);
+      return true;
+    })
+    .slice(0, limit);
 }

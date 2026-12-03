@@ -1,8 +1,9 @@
-import { Bookmark, LayoutGrid, Map, Newspaper } from 'lucide-react';
+import { Bookmark, Clock, Map, Moon, Newspaper, Sun, Ticket, type LucideIcon } from 'lucide-react';
 import { THEME_MODES } from '../../domain/madplan/constants';
 import type { DiscoveryView, ThemeMode } from '../../domain/madplan/types';
 import { useTheme } from '../../features/theme/context/useTheme';
 import { cn } from '../lib/cn';
+import { BrandLockup } from './BrandMark';
 
 interface NavbarProps {
   view: DiscoveryView;
@@ -11,104 +12,154 @@ interface NavbarProps {
   onOpenAgenda: () => void;
 }
 
-const MODE_LABELS: Record<ThemeMode, string> = {
-  auto: 'Auto',
-  morning: 'Mañana',
-  afternoon: 'Tarde',
-  evening: 'Atardecer',
-  night: 'Noche',
+const MODE_META: Partial<Record<ThemeMode, { label: string; icon: LucideIcon }>> = {
+  auto: { label: 'Auto', icon: Clock },
+  morning: { label: 'Día', icon: Sun },
+  night: { label: 'Noche', icon: Moon },
 };
 
-const MODE_ICONS: Record<ThemeMode, string> = {
-  auto: '✨',
-  morning: '🌅',
-  afternoon: '☀️',
-  evening: '🌇',
-  night: '🌙',
-};
-
-const VIEW_TABS: Array<{ key: DiscoveryView; label: string; icon: typeof Map }> = [
-  { key: 'list', label: 'Planes', icon: LayoutGrid },
+const VIEW_TABS: Array<{ key: DiscoveryView; label: string; icon: LucideIcon }> = [
+  { key: 'list', label: 'Planes', icon: Ticket },
   { key: 'map', label: 'Mapa', icon: Map },
   { key: 'news', label: 'Noticias', icon: Newspaper },
 ];
 
-export function Navbar({ view, onViewChange, agendaCount, onOpenAgenda }: NavbarProps) {
+function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const { mode, setMode } = useTheme();
-
-  function cycleMode() {
-    const index = THEME_MODES.indexOf(mode);
-    setMode(THEME_MODES[(index + 1) % THEME_MODES.length]);
-  }
-
+  // Mañana, tarde y atardecer comparten paleta: cuentan como «Día».
+  const current = mode === 'afternoon' || mode === 'evening' ? 'morning' : mode;
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
-      >
-        Saltar al contenido
-      </a>
-      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-4 md:px-6">
-        <button
-          onClick={() => onViewChange('list')}
-          className="group flex items-baseline gap-2"
-          aria-label="Ir a la portada de MadPlan"
-        >
-          <h1 className="font-display text-[22px] font-bold italic leading-none tracking-tight md:text-2xl">
-            madplan<span className="not-italic text-primary">.</span>
-          </h1>
-          <p className="hidden text-[11px] font-medium text-muted-foreground md:block">
-            la agenda de Madrid
-          </p>
-        </button>
+    <div className="segmented" role="group" aria-label="Apariencia">
+      {THEME_MODES.map((key) => {
+        const meta = MODE_META[key];
+        if (!meta) return null;
+        const Icon = meta.icon;
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setMode(key)}
+            aria-pressed={current === key}
+            aria-label={`Apariencia: ${meta.label}`}
+            title={key === 'auto' ? 'Auto: día o noche según la hora' : meta.label}
+            className={compact ? '!min-h-[34px] !px-2' : '!min-h-[34px] !px-2.5'}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {compact ? null : <span className="hidden xl:inline">{meta.label}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
-        <nav
-          aria-label="Secciones"
-          className="flex items-center gap-1 rounded-full border border-border/70 bg-card/70 p-1"
+export function Navbar({ view, onViewChange, agendaCount, onOpenAgenda }: NavbarProps) {
+  return (
+    <>
+      <header className="sticky top-0 z-40 bg-background">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-foreground focus:px-4 focus:py-2 focus:text-background"
         >
-          {VIEW_TABS.map(({ key, label, icon: Icon }) => (
+          Saltar al contenido
+        </a>
+        <div className="flex h-16 items-stretch justify-between gap-4 border-b-[3px] border-foreground px-4 sm:px-6 md:h-[72px] lg:px-8">
+          <div className="flex items-stretch gap-8">
             <button
-              key={key}
-              onClick={() => onViewChange(key)}
-              aria-current={view === key ? 'page' : undefined}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors md:px-4',
-                view === key
-                  ? 'bg-foreground text-background shadow-sm'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-              )}
+              type="button"
+              onClick={() => onViewChange('list')}
+              className="flex items-center"
+              aria-label="Ir a la portada de MadPlan"
             >
-              <Icon className="h-4 w-4" />
-              <span className="hidden sm:inline">{label}</span>
+              <h1 className="sr-only">MadPlan, qué hacer en Madrid</h1>
+              <BrandLockup />
             </button>
-          ))}
-        </nav>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={cycleMode}
-            title={`Ambiente: ${MODE_LABELS[mode]} (clic para cambiar)`}
-            aria-label={`Cambiar ambiente visual, actual ${MODE_LABELS[mode]}`}
-            className="inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-card/70 text-sm font-semibold hover:bg-muted/50 lg:w-auto lg:px-3"
-          >
-            <span aria-hidden="true">{MODE_ICONS[mode]}</span>
-            <span className="hidden lg:inline">{MODE_LABELS[mode]}</span>
-          </button>
+            <nav aria-label="Secciones" className="hidden items-stretch gap-7 md:flex">
+              {VIEW_TABS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onViewChange(key)}
+                  aria-current={view === key ? 'page' : undefined}
+                  className={cn(
+                    'label-caps relative flex items-center !text-[13px] !font-semibold transition-colors',
+                    view === key
+                      ? 'text-foreground after:absolute after:inset-x-0 after:-bottom-[3px] after:h-[6px] after:bg-hot'
+                      : 'text-foreground/70 hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+          </div>
 
-          <button
-            onClick={onOpenAgenda}
-            data-testid="open-agenda"
-            className="relative inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-[0_8px_24px_rgba(0,0,0,0.16)] transition-transform hover:-translate-y-0.5 sm:gap-2 sm:px-4"
-          >
-            <Bookmark className="h-4 w-4" />
-            <span className="hidden md:inline">Mi agenda</span>
-            {agendaCount > 0 ? (
-              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-xs font-bold sm:px-2">{agendaCount}</span>
-            ) : null}
-          </button>
+          <div className="flex items-center gap-2 md:gap-3">
+            <div className="hidden md:block">
+              <ThemeSwitch />
+            </div>
+            <div className="md:hidden">
+              <ThemeSwitch compact />
+            </div>
+            <button
+              type="button"
+              onClick={onOpenAgenda}
+              data-testid="open-agenda"
+              className="btn btn-ink relative hidden !min-h-[40px] !px-4 md:inline-flex"
+            >
+              <Bookmark className="h-4 w-4" />
+              Mi agenda
+              {agendaCount > 0 ? (
+                <span className="tabular grid h-5 min-w-5 place-items-center bg-hot px-1 text-[11px] text-hot-foreground">
+                  {agendaCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Móvil: barra inferior fija. */}
+      <nav
+        aria-label="Navegación móvil"
+        className="fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-foreground bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <ul className="grid grid-cols-4">
+          {VIEW_TABS.map(({ key, label, icon: Icon }) => (
+            <li key={key} className="border-r-2 border-foreground last:border-r-0">
+              <button
+                type="button"
+                onClick={() => onViewChange(key)}
+                aria-current={view === key ? 'page' : undefined}
+                className={cn(
+                  'flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em]',
+                  view === key ? 'bg-foreground text-background' : 'text-foreground',
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                {label}
+              </button>
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={onOpenAgenda}
+              data-testid="open-agenda-mobile"
+              className="relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground"
+            >
+              <Bookmark className="h-5 w-5" />
+              Agenda
+              {agendaCount > 0 ? (
+                <span className="tabular absolute left-[calc(50%+6px)] top-1.5 grid h-[18px] min-w-[18px] place-items-center bg-hot px-1 text-[11px] font-bold text-hot-foreground">
+                  {agendaCount}
+                </span>
+              ) : null}
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </>
   );
 }

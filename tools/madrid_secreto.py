@@ -75,8 +75,8 @@ MONTHS = {
 
 MONTH_PATTERN = "|".join(MONTHS)
 RANGE_DATE_RE = re.compile(
-    rf"(?P<d1>\d{{1,2}})\s+de\s+(?P<m1>{MONTH_PATTERN})\s+de\s+(?P<y1>\d{{4}})"
-    rf"\s*[–-]\s*"
+    rf"(?<!\d)(?P<d1>\d{{1,2}})(?:\s+de\s+(?P<m1>{MONTH_PATTERN})(?:\s+de\s+(?P<y1>\d{{4}}))?)?"
+    rf"(?:\s*[–—-]\s*|\s+al\s+)"
     rf"(?P<d2>\d{{1,2}})\s+de\s+(?P<m2>{MONTH_PATTERN})\s+de\s+(?P<y2>\d{{4}})",
     re.IGNORECASE,
 )
@@ -508,9 +508,11 @@ def _parse_price(raw: str | None) -> tuple[float | None, str | None]:
     return None, "EUR" if "€" in text else None
 
 
-def _parse_iso_date(day: str, month: str, year: str) -> str:
-    parsed = date(int(year), MONTHS[month.lower()], int(day))
-    return parsed.isoformat()
+def _parse_iso_date(day: str, month: str, year: str) -> str | None:
+    try:
+        return date(int(year), MONTHS[month.lower()], int(day)).isoformat()
+    except ValueError:
+        return None
 
 
 def _parse_spanish_dates(raw: str | None) -> tuple[str | None, str | None, list[str]]:
@@ -520,27 +522,31 @@ def _parse_spanish_dates(raw: str | None) -> tuple[str | None, str | None, list[
 
     range_match = RANGE_DATE_RE.search(text)
     if range_match:
-        start = _parse_iso_date(
-            range_match.group("d1"), range_match.group("m1"), range_match.group("y1")
+        first_month = range_match.group("m1") or range_match.group("m2")
+        last_month = range_match.group("m2")
+        first_year = range_match.group("y1") or str(
+            int(range_match.group("y2")) - (MONTHS[first_month.lower()] > MONTHS[last_month.lower()])
         )
+        start = _parse_iso_date(range_match.group("d1"), first_month, first_year)
         end = _parse_iso_date(
             range_match.group("d2"), range_match.group("m2"), range_match.group("y2")
         )
-        return start, end, [start, end]
+        return (start, end, [start, end]) if start and end and start <= end else (None, None, [])
 
     multi_match = MULTI_DAY_RE.search(text)
     if multi_match:
         month = multi_match.group("month")
         year = multi_match.group("year")
         days = re.findall(r"\d{1,2}", multi_match.group("days"))
-        datetimes = [_parse_iso_date(day, month, year) for day in days]
-        return datetimes[0], datetimes[-1], datetimes
+        datetimes = sorted({value for day in days if (value := _parse_iso_date(day, month, year))})
+        if datetimes:
+            return datetimes[0], datetimes[-1], datetimes
 
     singles = [
         _parse_iso_date(match.group("day"), match.group("month"), match.group("year"))
         for match in SINGLE_DATE_RE.finditer(text)
     ]
-    unique = list(dict.fromkeys(singles))
+    unique = sorted({day for day in singles if day})
     if unique:
         return unique[0], unique[-1], unique
 
@@ -601,6 +607,8 @@ def _clean_location_candidate(value: str | None) -> str:
         return ""
 
     text = text.replace("[…]", "")
+    text = re.sub(r"\s+(?:del|desde el|el)\s+\d{1,2}\s+de\s+[a-záéíóú]+.*$", "", text, flags=re.I)
+    text = re.sub(r"\s+y\s+(?:al|a la|a los|a las)\s+.*$", "", text, flags=re.I)
     text = re.sub(r"\s*[-–—]\s*junto.*$", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s*[-–—]\s*.*$", "", text)
     text = re.sub(r"\s+\([^)]*?(?:\d{1,2}\s+de|€).*?\)$", "", text, flags=re.IGNORECASE)
@@ -651,17 +659,21 @@ def _infer_location_text(*texts: str) -> str:
     if not blob:
         return ""
 
-    address_match = LOCATION_ADDRESS_RE.search(blob)
-    address = _clean_location_candidate(address_match.group("address")) if address_match else ""
-
     for pattern in (LOCATION_CONTEXT_RE, LOCATION_VENUE_RE):
         for match in pattern.finditer(blob):
             candidate = _clean_location_candidate(match.group("location"))
             if not _is_valid_location_candidate(candidate):
                 continue
+            # An address elsewhere in a roundup can belong to another plan.
+            sentence = re.split(r"[.!?]", blob[match.end():match.end() + 95], maxsplit=1)[0]
+            address_match = LOCATION_ADDRESS_RE.search(sentence)
+            address = address_match.group("address") if address_match else None
             return _format_location_text(candidate, address)
 
-    return _format_location_text(address)
+    address_match = LOCATION_ADDRESS_RE.search(blob)
+    if address_match and re.search(r"\d", address_match.group("address")):
+        return _format_location_text(address_match.group("address"))
+    return ""
 
 
 def _split_location_text(location_text: str) -> tuple[str, str]:

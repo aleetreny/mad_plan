@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Bookmark, ExternalLink, Trash2, X } from 'lucide-react';
 import type { MadPlanEvent } from '../../domain/madplan/types';
 import { CategoryCover } from '../../shared/ui/CategoryCover';
@@ -11,6 +12,19 @@ interface AgendaDrawerProps {
 }
 
 export function AgendaDrawer({ open, events, onClose, onRemove, onOpenEvent }: AgendaDrawerProps) {
+  useEffect(() => {
+    if (!open) return undefined;
+    function onKeyDown(keyEvent: KeyboardEvent) {
+      if (keyEvent.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const sorted = [...events].sort((left, right) => {
@@ -20,97 +34,107 @@ export function AgendaDrawer({ open, events, onClose, onRemove, onOpenEvent }: A
   });
 
   return (
-    <>
-      <div className="fixed inset-0 z-[1100] flex justify-end" onClick={onClose}>
-        <div className="anim-fade-in absolute inset-0 bg-black/45 backdrop-blur-sm" />
-        <aside
-          className="anim-slide-in-right relative h-full w-full max-w-md overflow-y-auto border-l border-border/70 bg-background shadow-[0_24px_80px_rgba(0,0,0,0.32)]"
-          onClick={(panelEvent) => panelEvent.stopPropagation()}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mi agenda"
-        >
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border/70 bg-background/90 px-5 py-4 backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/12 text-primary">
-                <Bookmark className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-display text-xl font-bold">Mi agenda</h2>
-                <p className="text-sm text-muted-foreground">
-                  {events.length === 1 ? '1 plan guardado' : `${events.length} planes guardados`}
-                </p>
-              </div>
+    <div className="fixed inset-0 z-[1100] flex justify-end" onClick={onClose}>
+      <div className="anim-fade-in absolute inset-0 bg-ink/55" />
+      <aside
+        className="anim-slide-in-right relative flex h-full w-full max-w-[460px] flex-col overflow-hidden border-l-[3px] border-foreground bg-background"
+        onClick={(panelEvent) => panelEvent.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mi agenda"
+      >
+        <div className="flex items-stretch border-b-[3px] border-foreground">
+          <div className="flex min-w-[84px] items-center justify-center bg-foreground px-4 text-background">
+            <span className="display-caps tabular text-[36px]">{events.length}</span>
+          </div>
+          <div className="flex min-w-0 flex-1 items-start justify-between gap-3 px-5 py-4">
+            <div>
+              <h2 className="display-caps text-[28px]">Mi agenda</h2>
+              <p className="mt-1.5 text-[14px] text-muted-foreground">
+                {events.length === 1 ? '1 plan guardado' : `${events.length} planes guardados`} en este navegador, por fecha.
+              </p>
             </div>
-            <button
-              onClick={onClose}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted/60"
-              aria-label="Cerrar agenda"
-            >
-              <X className="h-5 w-5" />
+            <button type="button" onClick={onClose} className="icon-btn" aria-label="Cerrar agenda">
+              <X className="h-5 w-5" strokeWidth={2.5} />
             </button>
           </div>
+        </div>
 
-          <div className="space-y-3 p-5">
-            {sorted.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border/80 bg-card/50 p-8 text-center">
-                <Bookmark className="mx-auto h-10 w-10 text-muted-foreground/50" />
-                <h3 className="mt-4 font-display text-xl font-bold">Aún no hay planes guardados</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Toca el marcador de cualquier plan para construir tu ruta por Madrid.
-                </p>
-              </div>
-            ) : (
-              sorted.map((event) => (
-                <article key={event.id} className="flex gap-3 rounded-2xl border border-border/70 bg-card/75 p-3">
-                  <button
-                    onClick={() => onOpenEvent(event)}
-                    className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl"
-                    aria-label={`Ver detalle de ${event.titulo}`}
-                  >
-                    <CategoryCover
-                      src={event.imagen}
-                      alt=""
-                      category={event.primaryCategory}
-                      seed={event.id}
-                      iconSize={26}
-                    />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary/85">
-                      {event.scheduleLabel}
-                    </p>
-                    <button onClick={() => onOpenEvent(event)} className="block text-left">
-                      <h3 className="line-clamp-2 text-sm font-semibold leading-5 hover:text-primary">{event.titulo}</h3>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          {sorted.length === 0 ? (
+            <div className="card px-6 py-10 text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center bg-sun text-ink shadow-[5px_5px_0_var(--foreground)]">
+                <Bookmark className="h-6 w-6" strokeWidth={2.5} />
+              </span>
+              <h3 className="display-caps mt-6 text-[24px]">Aún no has guardado nada</h3>
+              <p className="mx-auto mt-2 max-w-[34ch] text-[15px] leading-6 text-muted-foreground">
+                Toca el marcador de cualquier plan y aparecerá aquí, ordenado por fecha.
+              </p>
+              <button type="button" onClick={onClose} className="btn btn-ink mt-6">
+                Ver planes
+              </button>
+            </div>
+          ) : (
+            <ol className="space-y-3">
+              {sorted.map((event) => (
+                <li key={event.id}>
+                  <article className="card flex gap-3 p-3">
+                    <button
+                      type="button"
+                      onClick={() => onOpenEvent(event)}
+                      className="relative h-[84px] w-[84px] flex-shrink-0 overflow-hidden border-2 border-foreground"
+                      aria-label={`Ver detalle de ${event.titulo}`}
+                    >
+                      <CategoryCover
+                        src={event.imagen}
+                        alt=""
+                        category={event.primaryCategory}
+                        seed={event.id}
+                        showLabel={false}
+                        className="absolute inset-0"
+                      />
                     </button>
-                    <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{event.lugar || event.direccion || 'Madrid'}</p>
-                    <div className="mt-2.5 flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="tag-box">
+                        {event.scheduleLabel}
+                      </p>
+                      <button type="button" onClick={() => onOpenEvent(event)} className="mt-2 block text-left">
+                        <h3 className="title-plan line-clamp-2 text-[15.5px] hover:underline">
+                          {event.titulo}
+                        </h3>
+                      </button>
+                      <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                        {event.lugar || event.direccion || 'Madrid'}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
                       {event.url ? (
                         <a
                           href={event.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/70 hover:bg-muted/60"
-                          aria-label="Abrir web del plan"
+                          className="icon-btn"
+                          aria-label={`Abrir la web de ${event.titulo}`}
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExternalLink className="h-4 w-4" />
                         </a>
                       ) : null}
                       <button
+                        type="button"
                         onClick={() => onRemove(event.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/70 text-red-500 hover:bg-red-500/10"
-                        aria-label="Quitar de la agenda"
+                        className="icon-btn"
+                        aria-label={`Quitar ${event.titulo} de la agenda`}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
-        </aside>
-      </div>
-    </>
+                  </article>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </aside>
+    </div>
   );
 }

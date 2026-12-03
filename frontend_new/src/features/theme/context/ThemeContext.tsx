@@ -12,9 +12,9 @@ function resolveTheme(mode: ThemeMode): TimeOfDay {
 function loadInitialMode(): ThemeMode {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === 'auto' || stored === 'morning' || stored === 'afternoon' || stored === 'evening' || stored === 'night') {
-      return stored;
-    }
+    if (stored === 'auto' || stored === 'morning' || stored === 'night') return stored;
+    // Mañana, tarde y atardecer comparten ahora la paleta de día.
+    if (stored === 'afternoon' || stored === 'evening') return 'morning';
   } catch {
     return 'auto';
   }
@@ -34,6 +34,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       // Ignore write failures in private browsing or restricted environments.
     }
   }, [mode]);
+
+  // La barra del navegador móvil y el rebote del scroll siguen al papel del tema.
+  useEffect(() => {
+    const paper = timeOfDay === 'night' ? '#0e0e0e' : '#f1e6c8';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper);
+    document.documentElement.style.backgroundColor = paper;
+  }, [timeOfDay]);
 
   useEffect(() => {
     if (mode !== 'auto') return undefined;

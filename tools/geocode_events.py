@@ -13,12 +13,20 @@ Usage:
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from pathlib import Path
 
 from geopy.geocoders import Nominatim
-from geopy.exc import GeocoderTimedOut, GeocoderServiceError
+from geopy.exc import GeocoderServiceError
+
+try:
+    from .pipeline_snapshots import atomic_write
+except ImportError:
+    from pipeline_snapshots import atomic_write
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 EVENTS_FILE = ROOT / "outputs" / "eventos_madrid_all.json"
@@ -29,8 +37,8 @@ MADRID_VIEWBOX = ((40.30, -3.85), (40.55, -3.55))
 # If geocoded coords are outside metro Madrid, reject
 MADRID_BOUNDS = {"lat": (40.30, 40.55), "lon": (-3.85, -3.55)}
 
-# Nominatim rate limit: 1 request/second
-RATE_LIMIT_SECONDS = 1.1
+# Rate for recurring jobs per the OSMF public service policy.
+RATE_LIMIT_SECONDS = 15.1
 
 # Queries too generic to geocode: they all resolve to the city center and
 # produce a misleading stack of markers at Puerta del Sol.
@@ -51,7 +59,7 @@ GENERIC_QUERIES = {
 
 
 def _is_generic_query(query: str) -> bool:
-    normalized = " ".join(query.lower().replace(",", " ").split())
+    normalized = " ".join(query.casefold().replace(",", " ").split())
     if normalized in {q.replace(",", "") for q in GENERIC_QUERIES}:
         return True
     return len(normalized) < 8
@@ -64,9 +72,7 @@ def _load_cache() -> dict[str, dict]:
 
 
 def _save_cache(cache: dict[str, dict]):
-    CACHE_FILE.write_text(
-        json.dumps(cache, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    atomic_write(CACHE_FILE, json.dumps(cache, indent=2, ensure_ascii=False).encode())
 
 
 def _clean_address(addr: str) -> str:
@@ -112,10 +118,14 @@ def geocode_events(
         addr = event.get("direccion", "")
         lugar = event.get("lugar", "")
 
-        if not force and lat and lon:
+        try:
+            valid_coords = _in_madrid_area(float(lat), float(lon))
+        except (ValueError, TypeError):
+            valid_coords = False
+        if not force and valid_coords:
             continue
 
-        query = addr or lugar
+        query = addr if addr and not _is_generic_query(addr) else lugar
         if not query or len(query.strip()) < 5 or _is_generic_query(query):
             continue
 
@@ -127,6 +137,8 @@ def geocode_events(
     failed = 0
     network_lookups = 0
 
+    geocoder_available = True
+    last_request = None
     for i, (event, raw_query) in enumerate(to_geocode):
         clean_q = _clean_address(raw_query)
         cache_key = clean_q.lower().strip()
@@ -142,30 +154,32 @@ def geocode_events(
                 failed += 1
             continue
 
-        if max_new_lookups is not None and network_lookups >= max_new_lookups:
+        if not geocoder_available or (max_new_lookups is not None and network_lookups >= max_new_lookups):
             continue
         network_lookups += 1
 
         # Rate limit
-        time.sleep(RATE_LIMIT_SECONDS)
+        if last_request is not None:
+            time.sleep(max(0, RATE_LIMIT_SECONDS - (time.monotonic() - last_request)))
+        last_request = time.monotonic()
 
         try:
             location = geolocator.geocode(
                 clean_q,
                 viewbox=[MADRID_VIEWBOX[0], MADRID_VIEWBOX[1]],
-                bounded=False,
+                bounded=True,
                 language="es",
             )
-        except (GeocoderTimedOut, GeocoderServiceError) as exc:
-            print(f"  [{i+1}/{len(to_geocode)}] ERROR: {exc} for '{raw_query[:50]}'")
-            cache[cache_key] = {"lat": None, "lon": None, "query": raw_query}
+        except GeocoderServiceError as exc:
+            log.warning("Geocoding provider unavailable: %s", exc)
+            geocoder_available = False
             failed += 1
-            # Save cache periodically
-            if (i + 1) % 50 == 0:
-                _save_cache(cache)
             continue
 
-        if location and _in_madrid_area(location.latitude, location.longitude):
+        # Administrative centroids and postal codes are not points of attendance.
+        feature_type = (location.raw.get("addresstype") or location.raw.get("type")) if location else None
+        generic_types = {"administrative", "city", "town", "village", "suburb", "neighbourhood", "postcode"}
+        if location and feature_type not in generic_types and _in_madrid_area(location.latitude, location.longitude):
             event["latitud"] = round(location.latitude, 6)
             event["longitud"] = round(location.longitude, 6)
             cache[cache_key] = {
@@ -190,7 +204,7 @@ def geocode_events(
 
 def run(force: bool = False):
     events = json.loads(EVENTS_FILE.read_text(encoding="utf-8"))
-    geocoded, failed = geocode_events(events, force=force)
+    geocoded, failed = geocode_events(events, force=force, max_new_lookups=5)
     EVENTS_FILE.write_text(
         json.dumps(events, indent=2, ensure_ascii=False), encoding="utf-8"
     )

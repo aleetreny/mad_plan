@@ -1,13 +1,14 @@
 # MadPlan
 
-La agenda de Madrid en un solo sitio: un pipeline de scraping que agrega 22 fuentes
+La agenda de Madrid en un solo sitio: un pipeline de scraping que agrega 26 fuentes
 (venues, agregadores, datos abiertos y medios) y una web para explorar los planes
 con buscador, filtros, mapa, agenda personal y noticias.
 
 ## Cómo funciona
 
 ```
-tools/*.py  (22 scrapers) ──► outputs/eventos_<fuente>.json   (por fuente)
+tools/*.py  (26 scrapers) ──► outputs/eventos_<fuente>.json   (por fuente)
+                              outputs/noticias_<fuente>.json
                                         │
                        tools/scrape_all.py  (merge + dedupe)
                                         │
@@ -19,15 +20,23 @@ tools/*.py  (22 scrapers) ──► outputs/eventos_<fuente>.json   (por fuente)
              outputs/pipeline_diario.json                   (manifest de la ejecución)
 ```
 
-- **Robustez**: cada scraper corre en su propio subproceso con timeout duro y un
-  reintento. Si una fuente falla o devuelve vacío, se conserva su último output
-  bueno y el resto del pipeline sigue; el manifest registra el fallo.
+- Cada scraper escribe en un directorio temporal y tiene un límite de ejecución.
+  El pipeline puede reintentar una vez dentro del presupuesto global de 25 min.
+  Promueve un snapshot solo si contiene datos vigentes, tomados en esa ejecución,
+  con identidad y URLs válidas. Cuando había al menos 10 registros aún vigentes,
+  una caída por debajo del 60 % conserva el snapshot anterior. Meetup puede
+  aportar un subconjunto de su agenda pública y queda marcado como `partial`.
+- El pipeline conserva los dos feeds publicados si falta alguno, si faltan
+  campos obligatorios o hay IDs duplicados, o si su volumen baja del 70 % de los
+  registros publicados que seguirían vigentes. El run nocturno exige además
+  una fuente actualizada en cada feed.
 - **Feeds web**: `eventos_web.json` y `noticias_web.json` van minificados, solo con
   planes vigentes, textos acotados y sin imágenes placeholder (~4 MB frente a los
   ~17 MB del feed completo).
-- **Imágenes**: si la fuente trae foto real, se usa; si no, la web genera un cover
-  determinista por categoría (gradiente + icono), con fallback automático si una
-  imagen remota falla o tarda demasiado.
+- **Imágenes**: si la fuente trae foto real, se usa; si no, la web genera una
+  portada plana por categoría (bloque de un primario, un cuadrado de otro color con
+  sombra dura y la palabra en Archivo), con fallback automático si una imagen remota
+  falla o tarda demasiado.
 
 ## Setup
 
@@ -56,6 +65,7 @@ python tools/scrape_all.py --merge-only --no-geocode
 # Una sola fuente (cada scraper escribe su propio output)
 python tools/fever.py
 python tools/esmadrid.py
+python tools/telemadrid.py   # noticias: outputs/noticias_telemadrid.json
 ```
 
 Variables útiles:
@@ -65,6 +75,17 @@ Variables útiles:
   imágenes desde Fever).
 
 ## Frontend
+
+Diseño: cartel constructivista inspirado en [refugiomadrid.com](https://refugiomadrid.com/).
+Papel crema `#f1e6c8`, tinta `#0e0e0e` y tres primarios en bloques planos (rojo
+`#cc3a2c`, amarillo `#f1b91e`, azul `#2362ab`); Archivo ancha en mayúsculas para los
+titulares y Space Grotesk para el texto; esquinas rectas, filetes gruesos y sombras
+duras. El logo es una semana de cuatro cuadrados (tres primarios y uno vacío) y esos
+cuadrados reaparecen en las portadas sin foto. El tema Noche invierte el cartel
+(fondo de tinta, amarillo como acento). La portada tiene el panel «Empieza pronto»,
+atajos por tema y la tira de días con recuentos. Los tokens viven en
+`frontend_new/src/index.css`. El mapa usa teselas de OpenStreetMap (CARTO exige clave
+desde finales de 2026).
 
 ```bash
 cd frontend_new
@@ -107,26 +128,50 @@ Netlify/Vercel (gratis para proyectos personales) o Cloudflare Pages.
 
 ## Actualización automática (GitHub Actions)
 
-`.github/workflows/nightly_scrape.yml` corre el pipeline **una vez al día**
-(04:15 UTC) y commitea los feeds web actualizados al repo. Presupuesto pensado
-para GitHub Pro (3.000 min/mes en repos privados):
+[El workflow nocturno](.github/workflows/nightly_scrape.yml) está programado a
+las **04:15 UTC** y admite lanzamiento manual en Actions. La extracción tiene
+un límite de 25 min dentro de un job de 45 min. Pages tiene otros 15 min.
+El techo combinado para 31 ejecuciones es **1.860 min**, incluidos ambos jobs.
+Los cinco runs anteriores a esta auditoría tardaron entre 12 min 24 s y 22 min
+4 s, con despliegue incluido.
 
-- Tope duro de 45 min por ejecución → peor caso ~1.400 min/mes (~46% del límite).
-- Ejecución típica: 12-20 min.
-- Los outputs por fuente se conservan entre ejecuciones vía `actions/cache`,
-  así una fuente caída no borra sus datos.
-- También se puede lanzar a mano desde la pestaña Actions (workflow_dispatch).
+Actions guarda exclusivamente los snapshots intermedios y su historial de
+salud en caché. La migración lee la caché anterior y recupera el feed web
+base desde Git antes de validar. Eventbrite, Ticketmaster y Biblioteca
+Nacional tienen además respaldos versionados. Los snapshots envejecen de
+acuerdo con las fechas originales de los eventos.
 
-Solo se versionan `eventos_web.json`, `noticias_web.json`, `pipeline_diario.json`
-y `geocode_cache.json`; el resto de outputs intermedios están en `.gitignore`.
+`pipeline_diario.json` recoge el estado del run y el de cada fuente,
+incluidos el primer fallo de la racha (`stale_since`), el último refresh
+completo (`last_success_at`), la última aportación aceptada
+(`last_refresh_at`) y `consecutive_failures`. Actions muestra ese resumen
+también cuando el control de publicación bloquea el commit. El job de Pages
+usa el SHA validado por el pipeline.
 
-## Fuentes (22)
+CI usa coordenadas de origen y la caché de geocoding. En local se pueden
+completar hasta cinco direcciones por ejecución con el Nominatim existente,
+en serie y con un intervalo mínimo de 15,1 s. [Política de Nominatim](https://operations.osmfoundation.org/policies/nominatim/).
 
-Fever, Eventbrite, datos.madrid.es, esMadrid, Madrid Secreto, Wegow, Ticketmaster,
+`--merge-only` requiere una colección local de snapshots por fuente. Una
+copia recién clonada normalmente solo contiene los respaldos versionados.
+Los tests de regresión funcionan sin red.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Fuentes (26)
+
+Planes: Fever, Eventbrite, datos.madrid.es, esMadrid, Madrid Secreto, Wegow, Ticketmaster,
 Meetup, RockTheSport, IFEMA, Matadero, Teatros del Canal, Círculo de Bellas Artes,
 Casa de México, Espacio Fundación Telefónica, Museo Reina Sofía, Biblioteca
-Nacional, Fundación Canal, Fundación MAPFRE, Sala El Sol — y noticias de Time Out
-Madrid y Gacetín Madrid.
+Nacional, Fundación Canal, Fundación MAPFRE y Sala El Sol.
+
+Noticias: Time Out Madrid, Gacetín Madrid, Somos Madrid (elDiario.es), Telemadrid,
+Revista Godot y Madrid Secreto (Cultura y Gastronomía). Las cuatro últimas son
+RSS o WordPress REST leídos con `tools/news_feeds.py`; cada una se declara en un
+fichero corto (`tools/telemadrid.py`, etc.) y guarda solo titular, entradilla,
+foto y enlace. El merge deduplica por URL canónica y por titular normalizado.
 
 ## Contrato de datos (feed web)
 

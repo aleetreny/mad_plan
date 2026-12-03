@@ -358,8 +358,6 @@ def _extract_detail_record(session: requests.Session, card: dict[str, Any]) -> d
             end_day = start_day + timedelta(days=1)
         if end_time:
             end_value = _combine_day_time(end_day, end_time)
-            if end_value and end_value != start_value:
-                available_dates.append(end_value)
         else:
             end_value = start_value
 
@@ -383,6 +381,7 @@ def _extract_detail_record(session: requests.Session, card: dict[str, Any]) -> d
         "fecha_inicio": start_value,
         "fecha_fin": end_value,
         "fechas_disponibles": available_dates,
+        "hora_explicita": bool(start_time),
         "categorias": _build_categories(category, content),
         "etiquetas": [VENUE_NAME],
         "url": card["url"],

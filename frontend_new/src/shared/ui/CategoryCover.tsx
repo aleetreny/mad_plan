@@ -26,44 +26,35 @@ function hashSeed(seed: string): number {
   return Math.abs(hash);
 }
 
+/**
+ * Portada para planes sin foto: un bloque de color, un cuadrado de otro
+ * primario con sombra dura (el motivo del logo) y la palabra de la categoría.
+ * La posición del cuadrado cambia con el plan para que dos portadas seguidas
+ * de la misma categoría no se lean como una sola.
+ */
 export function GeneratedCover({
   category,
   seed = '',
   className,
-  iconSize = 44,
-  showLabel = false,
+  showLabel = true,
 }: Pick<CategoryCoverProps, 'category' | 'seed' | 'className' | 'iconSize' | 'showLabel'>) {
   const meta = categoryMeta(category);
-  const Icon = meta.icon;
-  const hash = hashSeed(seed || category || 'madplan');
-  const angle = 115 + (hash % 90); // 115°-205°: always downward, never harsh
-  const patternShift = hash % 24;
+  const variant = hashSeed(seed || category || 'madplan') % 3;
+  const squarePosition = ['right-[12%] top-[16%]', 'left-[46%] top-[22%]', 'right-[22%] top-[10%]'][variant];
 
   return (
     <div
       aria-hidden="true"
-      className={cn('relative flex h-full w-full items-center justify-center overflow-hidden', className)}
-      style={{ background: `linear-gradient(${angle}deg, ${meta.from}, ${meta.to})` }}
+      className={cn('generated-cover relative h-full w-full overflow-hidden text-left', className)}
+      style={{ backgroundColor: meta.tile, color: meta.ink }}
     >
-      {/* Subtle texture so covers do not read as flat blocks. */}
-      <div
-        className="absolute inset-0 opacity-[0.14]"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.9) 1px, transparent 1.4px)',
-          backgroundSize: '22px 22px',
-          backgroundPosition: `${patternShift}px ${patternShift / 2}px`,
-        }}
+      <span
+        className={cn('generated-cover-square absolute', squarePosition)}
+        style={{ backgroundColor: meta.shape, boxShadow: `7px 7px 0 ${meta.shadow}` }}
       />
-      <div
-        className="absolute -right-8 -top-10 h-44 w-44 rounded-full opacity-[0.16]"
-        style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.95), transparent 70%)' }}
-      />
-      <div className="relative flex flex-col items-center gap-2 text-white/92">
-        <Icon strokeWidth={1.5} style={{ width: iconSize, height: iconSize }} />
-        {showLabel ? (
-          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-white/85">{meta.short}</span>
-        ) : null}
-      </div>
+      {showLabel ? (
+        <span className="generated-cover-word display-caps absolute bottom-[9%] left-[7%]">{meta.short}</span>
+      ) : null}
     </div>
   );
 }

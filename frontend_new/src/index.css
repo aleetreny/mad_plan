@@ -1,79 +1,89 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+/*
+ * MadPlan: cartel constructivista sobre papel crema, inspirado en
+ * refugiomadrid.com. Tinta casi negra, filetes gruesos, rejilla de celdas y
+ * los tres primarios (rojo, amarillo, azul) en bloques planos. El rasgo propio
+ * de MadPlan: los cuadrados con sombra dura del logo, que reaparecen en las
+ * portadas sin foto y al pasar por encima de una tarjeta.
+ */
 @theme {
-  --font-sans: "Aptos", "Segoe UI Variable", "Segoe UI", "Trebuchet MS", sans-serif;
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo", "Archivo Black", "Arial Black", sans-serif;
+
+  /* Esquinas rectas en toda la web. */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+
+  --color-ink: #0e0e0e;
+  --color-cream: #f1e6c8;
+  --color-rojo: #cc3a2c;
+  --color-amarillo: #f1b91e;
+  --color-azul: #2362ab;
 }
 
 @theme inline {
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
-  --color-input: var(--input);
+  --color-input: var(--border);
   --color-ring: var(--ring);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
+  --color-header: var(--background);
+  --color-hot: var(--hot);
+  --color-hot-foreground: var(--hot-foreground);
+  --color-sun: var(--sun);
+  --color-selected: var(--selected);
 }
 
 @layer base {
-  :root {
-    --radius: 1rem;
-    --card: var(--background);
-    --card-foreground: var(--foreground);
-    --hero-from: #f59e0b;
-    --hero-to: #92400e;
-  }
-  .theme-morning {
-    --background: #fbf6ee; --foreground: #22160f;
-    --primary: #c96f2d; --primary-foreground: #fffdf8;
-    --secondary: #f5dfb6; --secondary-foreground: #73411e;
-    --muted: #f3ebe0; --muted-foreground: #7a6656;
-    --accent: #d8a24d; --accent-foreground: #4d2b12;
-    --border: #ead8c5; --input: #ead8c5; --ring: #c96f2d;
-    --card: #fffdf8;
-    --hero-from: #e8912d; --hero-to: #9a3412;
-  }
-  .theme-afternoon {
-    --background: #f2f7f1; --foreground: #153629;
-    --primary: #1d7a54; --primary-foreground: #f6fcf8;
-    --secondary: #dbeee0; --secondary-foreground: #21523e;
-    --muted: #eaf3eb; --muted-foreground: #527160;
-    --accent: #91b67c; --accent-foreground: #1c3f2f;
-    --border: #d6e4d7; --input: #d6e4d7; --ring: #1d7a54;
-    --card: #fbfdfa;
-    --hero-from: #2f855a; --hero-to: #14532d;
-  }
+  /* Día: papel crema. Mañana, tarde y atardecer comparten paleta. */
+  :root,
+  .theme-morning,
+  .theme-afternoon,
   .theme-evening {
-    --background: #fff4ee; --foreground: #5a2618;
-    --primary: #d46333; --primary-foreground: #fffaf6;
-    --secondary: #f7ddd1; --secondary-foreground: #79361e;
-    --muted: #f9ece6; --muted-foreground: #8f5f4d;
-    --accent: #ef9c67; --accent-foreground: #602612;
-    --border: #efd2c5; --input: #efd2c5; --ring: #d46333;
-    --card: #fffaf7;
-    --hero-from: #ea580c; --hero-to: #7c2d12;
+    --background: #f1e6c8;
+    --foreground: #0e0e0e;
+    --card: #f5ecd3;
+    --primary: #2362ab;
+    --primary-foreground: #f1e6c8;
+    --muted: #e6d8b1;
+    --muted-foreground: #4d483d;
+    --border: #0e0e0e;
+    --ring: #2362ab;
+    --hot: #cc3a2c;
+    --hot-foreground: #fff8ea;
+    --sun: #f1b91e;
+    --selected: #f1b91e;
+    color-scheme: light;
   }
+  /* Noche: el mismo cartel en negativo. */
   .theme-night {
-    --background: #0f1720; --foreground: #edf4f4;
-    --primary: #e86f51; --primary-foreground: #fff8f5;
-    --secondary: #16323d; --secondary-foreground: #cce4e3;
-    --muted: #172530; --muted-foreground: #9db3ba;
-    --accent: #2e8b88; --accent-foreground: #eefbfb;
-    --border: #233946; --input: #233946; --ring: #e86f51;
-    --card: #141f2a;
-    --hero-from: #1d4a63; --hero-to: #0a1c27;
+    --background: #0e0e0e;
+    --foreground: #f1e6c8;
+    --card: #161513;
+    --primary: #f1b91e;
+    --primary-foreground: #0e0e0e;
+    --muted: #24221e;
+    --muted-foreground: #b9b09a;
+    --border: #f1e6c8;
+    --ring: #f1b91e;
+    --hot: #e5533f;
+    --hot-foreground: #fff8ea;
+    --sun: #f1b91e;
+    --selected: #f1b91e;
+    color-scheme: dark;
   }
   * {
     @apply border-border;
@@ -81,18 +91,33 @@
   }
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    line-height: 1.55;
     text-rendering: optimizeLegibility;
   }
-  h1,h2,h3,h4,h5,h6 { @apply font-display font-semibold tracking-tight; }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 1.05;
+  }
   ::selection {
-    background: color-mix(in srgb, var(--primary) 26%, transparent);
+    background: #f1b91e;
+    color: #0e0e0e;
   }
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .bg-ink :focus-visible,
+  .bg-azul :focus-visible,
+  .bg-rojo :focus-visible {
+    outline-color: #f1b91e;
+  }
+  input::placeholder {
+    color: color-mix(in srgb, var(--foreground) 55%, transparent);
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -103,6 +128,245 @@
   }
 }
 
+@layer components {
+  /* Titulares de cartel: Archivo negra y ancha, en mayúsculas. */
+  .display-caps {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-stretch: 112%;
+    letter-spacing: -0.012em;
+    line-height: 0.9;
+    text-transform: uppercase;
+  }
+  /* Títulos de planes: la misma Archivo, en caja normal para que se lean. */
+  .title-plan {
+    font-family: var(--font-display);
+    font-weight: 750;
+    font-stretch: 96%;
+    letter-spacing: -0.005em;
+    line-height: 1.18;
+  }
+  /* Rótulos finos y espaciados («FECHA», «LUGAR»). */
+  .label-caps {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+  /* Etiqueta enmarcada («HOY · 19:00»), como «SESIÓN 01 · AM». */
+  .tag-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border: 2px solid currentColor;
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    font-weight: 800;
+    font-stretch: 110%;
+    letter-spacing: 0.1em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .tag-free {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border: 2px solid var(--hot);
+    background: var(--hot);
+    color: var(--hot-foreground);
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    font-weight: 800;
+    font-stretch: 110%;
+    letter-spacing: 0.1em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  /* Cuadrado rojo de «ahora»: parpadea despacio salvo con movimiento reducido. */
+  .live-square {
+    display: inline-block;
+    height: 12px;
+    width: 12px;
+    flex-shrink: 0;
+    background: var(--hot);
+    animation: madplan-blink 1.6s steps(2, jump-none) infinite;
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 22px;
+    border: 2px solid var(--foreground);
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 800;
+    font-stretch: 110%;
+    letter-spacing: 0.12em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .btn-ink {
+    background: var(--foreground);
+    color: var(--background);
+  }
+  .btn-ink:hover:not(:disabled) {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .btn-outline {
+    background: transparent;
+    color: var(--foreground);
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: var(--foreground);
+    color: var(--background);
+  }
+  .icon-btn {
+    display: inline-flex;
+    height: 40px;
+    width: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--foreground);
+    background: var(--card);
+    color: var(--foreground);
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .icon-btn:hover {
+    background: var(--foreground);
+    color: var(--background);
+  }
+  .icon-btn[aria-pressed='true'] {
+    background: var(--hot);
+    border-color: var(--hot);
+    color: var(--hot-foreground);
+  }
+
+  /* Etiqueta elegible: recuadro fino; elegida = rellena de tinta. */
+  .chip {
+    display: inline-flex;
+    min-height: 38px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 7px;
+    padding: 0 13px;
+    border: 2px solid var(--foreground);
+    background: transparent;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .chip:hover {
+    background: var(--muted);
+  }
+  .chip[aria-pressed='true'] {
+    background: var(--foreground);
+    color: var(--background);
+  }
+
+  /* Fila de celdas que comparten filete; la elegida, en amarillo. */
+  .segmented {
+    display: inline-flex;
+    align-items: stretch;
+    border: 2px solid var(--foreground);
+  }
+  .segmented > button {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 12px;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .segmented > button + button {
+    border-left: 2px solid var(--foreground);
+  }
+  .segmented > button:hover {
+    background: var(--muted);
+  }
+  .segmented > button[aria-pressed='true'] {
+    background: #f1b91e;
+    color: #0e0e0e;
+  }
+
+  .field {
+    height: 48px;
+    width: 100%;
+    border: 2px solid var(--foreground);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 15px;
+    outline: none;
+    transition: box-shadow 120ms ease;
+  }
+  .field:focus {
+    box-shadow: 4px 4px 0 var(--primary);
+  }
+
+  .card {
+    border: 2px solid var(--foreground);
+    background: var(--card);
+    color: var(--foreground);
+  }
+  /* Al pasar por encima, la tarjeta se levanta y deja su sombra dura. */
+  .lift {
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+  .lift:hover,
+  .lift:focus-within {
+    transform: translate(-3px, -3px);
+    box-shadow: 6px 6px 0 var(--foreground);
+  }
+  .shadow-hard {
+    box-shadow: 8px 8px 0 var(--foreground);
+  }
+
+  .text-link {
+    color: var(--foreground);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--foreground);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    transition: color 120ms ease, text-decoration-color 120ms ease;
+  }
+  .text-link:hover {
+    color: var(--primary);
+    text-decoration-color: var(--primary);
+  }
+}
+
 @layer utilities {
   .scrollbar-none {
     scrollbar-width: none;
@@ -110,66 +374,47 @@
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
-  .h-13 {
-    height: 3.25rem;
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
-
-  /* Editorial touches */
-  .kicker {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: var(--primary);
-    margin-bottom: 2px;
+  .pb-safe-nav {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
-  .marker-underline {
-    font-style: italic;
-    background-image: linear-gradient(
-      to top,
-      color-mix(in srgb, var(--primary) 38%, transparent) 0%,
-      color-mix(in srgb, var(--primary) 38%, transparent) 34%,
-      transparent 34%
-    );
-    padding: 0 0.06em;
-  }
-  /* Double rule under the masthead, like a paper's front page */
-  .masthead-rule {
-    border-bottom: 1px solid var(--border);
-    position: relative;
-  }
-  .masthead-rule::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -4px;
-    border-bottom: 3px solid var(--foreground);
-    opacity: 0.85;
-  }
-  .link-chip {
-    font-weight: 600;
-    color: var(--foreground);
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--primary) 55%, transparent);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
-    transition: color 120ms ease, text-decoration-color 120ms ease;
-  }
-  .link-chip:hover {
-    color: var(--primary);
-    text-decoration-color: var(--primary);
-  }
-  .link-chip-active {
-    color: var(--primary);
-    text-decoration-color: var(--primary);
-    text-decoration-thickness: 3px;
+  @media (min-width: 768px) {
+    .pb-safe-nav {
+      padding-bottom: 0;
+    }
   }
 }
 
-/* Entrance animations (CSS-only; exit states are instant on purpose). */
+/* Portada generada: escala con su propio tamaño (container queries). */
+.generated-cover {
+  container-type: size;
+}
+.generated-cover-word {
+  font-size: clamp(15px, 13cqw, 58px);
+}
+.generated-cover-square {
+  height: clamp(26px, 30cqh, 150px);
+  width: clamp(26px, 30cqh, 150px);
+}
+@container (max-width: 150px) {
+  .generated-cover-word {
+    display: none;
+  }
+}
+
+@keyframes madplan-blink {
+  0% { opacity: 1; }
+  100% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-square {
+    animation: none;
+  }
+}
 @keyframes madplan-fade-up {
-  from { opacity: 0; transform: translateY(22px); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes madplan-fade-in {
@@ -180,23 +425,51 @@
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
 }
+@keyframes madplan-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
 .anim-fade-up {
-  animation: madplan-fade-up 0.28s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: madplan-fade-up 0.24s cubic-bezier(0.22, 0.9, 0.3, 1) both;
 }
 .anim-fade-in {
-  animation: madplan-fade-in 0.2s ease-out both;
+  animation: madplan-fade-in 0.16s ease-out both;
 }
 .anim-slide-in-right {
-  animation: madplan-slide-in-right 0.3s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: madplan-slide-in-right 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+@media (max-width: 639px) {
+  .anim-sheet {
+    animation: madplan-sheet-up 0.26s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  }
+}
+@media (min-width: 640px) {
+  .anim-sheet {
+    animation: madplan-fade-up 0.24s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  }
 }
 
-/* Leaflet popup, restyled to match the app. */
+/* Leaflet con el lenguaje del cartel: recuadros de tinta y sombra dura. */
+.leaflet-container {
+  background: #e6d8b1;
+  font-family: var(--font-sans);
+}
+.theme-night .leaflet-container {
+  background: #1a1916;
+}
+/* OpenStreetMap llevado al papel crema, para que manden los puntos. */
+.madplan-tiles {
+  filter: grayscale(1) sepia(0.32) brightness(1.04) contrast(0.86);
+}
+.theme-night .madplan-tiles {
+  filter: invert(1) grayscale(1) sepia(0.25) brightness(0.72) contrast(0.95);
+}
 .madplan-popup .leaflet-popup-content-wrapper {
-  border-radius: 16px;
+  border: 2px solid var(--foreground);
+  border-radius: 0;
   background: var(--card);
   color: var(--foreground);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22);
-  border: 1px solid var(--border);
+  box-shadow: 5px 5px 0 var(--foreground);
 }
 .madplan-popup .leaflet-popup-content {
   margin: 14px 16px;
@@ -204,9 +477,38 @@
   line-height: 1.4;
 }
 .madplan-popup .leaflet-popup-tip {
+  border: 2px solid var(--foreground);
   background: var(--card);
-  border: 1px solid var(--border);
+  box-shadow: none;
 }
-.leaflet-container {
-  font-family: var(--font-sans);
+.leaflet-control-zoom.leaflet-bar {
+  overflow: hidden;
+  border: 2px solid var(--foreground) !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 var(--foreground) !important;
+}
+.leaflet-control-zoom.leaflet-bar a {
+  height: 38px;
+  width: 38px;
+  border-radius: 0 !important;
+  border-bottom: 2px solid var(--foreground) !important;
+  background: var(--card);
+  color: var(--foreground);
+  font: 800 20px/36px var(--font-display);
+}
+.leaflet-control-zoom.leaflet-bar a:last-child {
+  border-bottom: 0 !important;
+}
+.leaflet-control-zoom.leaflet-bar a:hover {
+  background: var(--foreground);
+  color: var(--background);
+}
+.leaflet-control-attribution {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--background) 90%, transparent) !important;
+  color: var(--muted-foreground) !important;
+  font: 500 11px/1.4 var(--font-sans);
+}
+.leaflet-control-attribution a {
+  color: var(--foreground) !important;
 }

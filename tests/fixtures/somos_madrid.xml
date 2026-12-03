@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title><![CDATA[elDiario.es - Somos]]></title>
+    <link><![CDATA[https://www.eldiario.es/madrid/somos/]]></link>
+    <item>
+      <title><![CDATA[Una exposición gratuita reúne arte digital y obras de artistas emergentes en Lavapiés]]></title>
+      <link><![CDATA[https://www.eldiario.es/madrid/somos/exposicion-gratuita-arte-digital-lavapies_1_100.html]]></link>
+      <description><![CDATA[<p><img src="https://static.eldiario.es/clip/aaaa_16-9-discover-aspect-ratio_default_0.jpg" width="1200" height="675" alt=""></p><div class="subtitles"><p class="subtitle">La galería abre del 2 al 5 de diciembre con proyecciones, piezas físicas y música en directo</p><p class="subtitle">Otra noticia enlazada que no es la entradilla</p></div><p class="article-text">CUERPO DEL ARTÍCULO: este párrafo completo no debe acabar en el feed de MadPlan porque es el texto del medio.</p><p class="article-text">Segundo párrafo del cuerpo.</p>]]></description>
+      <guid isPermaLink="true"><![CDATA[https://www.eldiario.es/madrid/somos/exposicion-gratuita-arte-digital-lavapies_1_100.html]]></guid>
+      <pubDate><![CDATA[{{RFC_DAY1}}]]></pubDate>
+      <dc:creator><![CDATA[Somos Madrid]]></dc:creator>
+    </item>
+    <item>
+      <title><![CDATA[Almeida se autodescarta como ministro: "Me veo de alcalde"]]></title>
+      <link><![CDATA[https://www.eldiario.es/madrid/somos/almeida-ministro_1_101.html]]></link>
+      <description><![CDATA[<div class="subtitles"><p class="subtitle">El alcalde habla de las elecciones y de la fiesta de su partido</p></div>]]></description>
+      <pubDate><![CDATA[{{RFC_DAY1}}]]></pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Dos estaciones de Metro añaden un "apellido" a su nombre]]></title>
+      <link><![CDATA[https://www.eldiario.es/madrid/somos/estaciones-metro-apellido_1_102.html]]></link>
+      <description><![CDATA[<div class="subtitles"><p class="subtitle">El cambio busca identificar mejor el entorno de cada parada</p></div>]]></description>
+      <pubDate><![CDATA[{{RFC_DAY2}}]]></pubDate>
+    </item>
+    <item>
+      <title><![CDATA[Nuevo giro en Pérgamo: la librería reabrirá el 9 de diciembre]]></title>
+      <link><![CDATA[https://www.eldiario.es/madrid/somos/pergamo-libreria-reabre_1_103.html?utm_source=rss]]></link>
+      <description><![CDATA[<p><img src="https://static.eldiario.es/clip/bbbb_16-9-discover-aspect-ratio_default_0.jpg" width="1200"></p><div class="subtitles"><p class="subtitle">El Halcón Maltés se hace cargo del local de la calle Pérgamo</p></div>]]></description>
+      <pubDate><![CDATA[{{RFC_DAY3}}]]></pubDate>
+    </item>
+  </channel>
+</rss>

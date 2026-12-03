@@ -1,5 +1,5 @@
 import { ChevronDown, RotateCcw } from 'lucide-react';
-import { categoryMeta, SOURCE_LABELS, ZONES } from '../../domain/madplan/constants';
+import { categoryMeta, DATE_FILTER_LABELS, SOURCE_LABELS, ZONES } from '../../domain/madplan/constants';
 import type { DiscoveryDateFilter } from '../../domain/madplan/types';
 import { cn } from '../../shared/lib/cn';
 
@@ -18,42 +18,37 @@ interface FilterBarProps {
   onZoneChange: (value: string | null) => void;
   onClear: () => void;
   hasActiveFilters: boolean;
+  /** `compact` va en el panel lateral del mapa. */
+  tone?: 'card' | 'compact';
 }
 
-const DATE_FILTER_LABELS: Record<DiscoveryDateFilter, string> = {
-  all: 'Cuando sea',
-  today: 'Hoy',
-  tomorrow: 'Mañana',
-  weekend: 'Finde',
-  week: '7 días',
-  month: 'Este mes',
-};
-
-function SelectPill({
+function SelectField({
   value,
   placeholder,
+  label,
   options,
   onChange,
   labelMap,
+  className,
 }: {
   value: string | null;
   placeholder: string;
+  label: string;
   options: string[];
   onChange: (value: string | null) => void;
   labelMap?: Record<string, string>;
+  className?: string;
 }) {
   return (
-    <label className={cn(
-      'relative inline-flex h-9 cursor-pointer items-center rounded-full border text-sm font-semibold transition-colors',
-      value
-        ? 'border-primary/50 bg-primary/10 text-primary'
-        : 'border-border/80 bg-card/70 text-muted-foreground hover:bg-muted/50',
-    )}>
-      <span className="sr-only">{placeholder}</span>
+    <label className={cn('relative block min-w-0', className)}>
+      <span className="sr-only">{label}</span>
       <select
         value={value || ''}
         onChange={(event) => onChange(event.target.value || null)}
-        className="h-full cursor-pointer appearance-none rounded-full bg-transparent pl-4 pr-8 text-sm font-semibold outline-none"
+        className={cn(
+          'field !h-10 cursor-pointer appearance-none truncate pl-3 pr-9 text-[14px] font-semibold uppercase tracking-[0.05em]',
+          value && '!bg-sun !text-ink',
+        )}
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (
@@ -62,7 +57,10 @@ function SelectPill({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3 h-3.5 w-3.5" />
+      <ChevronDown
+        className={cn('pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2', value && 'text-ink')}
+        strokeWidth={2.5}
+      />
     </label>
   );
 }
@@ -82,90 +80,129 @@ export function FilterBar({
   onZoneChange,
   onClear,
   hasActiveFilters,
+  tone = 'card',
 }: FilterBarProps) {
-  return (
-    <div className="space-y-3 rounded-3xl border border-border/70 bg-card/75 p-4 shadow-[0_8px_28px_rgba(15,10,5,0.05)]">
-      <div className="flex flex-wrap items-center gap-2">
-        {(Object.keys(DATE_FILTER_LABELS) as DiscoveryDateFilter[]).map((value) => (
-          <button
-            key={value}
-            onClick={() => onDateFilterChange(value)}
-            aria-pressed={dateFilter === value}
-            className={cn(
-              'h-9 rounded-full px-4 text-sm font-semibold transition-colors',
-              dateFilter === value
-                ? 'bg-foreground text-background'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {DATE_FILTER_LABELS[value]}
-          </button>
-        ))}
+  const dateKeys = Object.keys(DATE_FILTER_LABELS) as DiscoveryDateFilter[];
 
-        <button
-          onClick={() => onFreeOnlyChange(!freeOnly)}
-          aria-pressed={freeOnly}
-          className={cn(
-            'h-9 rounded-full px-4 text-sm font-semibold transition-colors',
-            freeOnly ? 'bg-emerald-600 text-white' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
-          )}
-        >
-          Gratis
-        </button>
+  const freeButton = (
+    <button
+      type="button"
+      onClick={() => onFreeOnlyChange(!freeOnly)}
+      aria-pressed={freeOnly}
+      className={cn('chip !min-h-10', freeOnly && '!border-hot !bg-hot !text-hot-foreground')}
+    >
+      Gratis
+    </button>
+  );
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <SelectPill
+  const clearButton = hasActiveFilters ? (
+    <button type="button" onClick={onClear} className="text-link inline-flex items-center gap-1.5 text-[14px] uppercase tracking-[0.06em]">
+      <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.5} />
+      Quitar filtros
+    </button>
+  ) : null;
+
+  if (tone === 'compact') {
+    return (
+      <div className="space-y-4">
+        <div>
+          <p className="label-caps mb-2">Cuándo</p>
+          <div className="flex flex-wrap gap-2">
+            {dateKeys.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onDateFilterChange(value)}
+                aria-pressed={dateFilter === value}
+                className="chip"
+              >
+                {DATE_FILTER_LABELS[value]}
+              </button>
+            ))}
+            {freeButton}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <SelectField
             value={activeZone}
             placeholder="Toda la ciudad"
+            label="Barrio"
             options={ZONES.map((zone) => zone.name)}
             onChange={onZoneChange}
           />
-          <SelectPill
+          <SelectField
+            value={activeCategory}
+            placeholder="Cualquier tema"
+            label="Tema"
+            options={categories}
+            onChange={onCategoryChange}
+          />
+        </div>
+        {clearButton}
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-y-[3px] border-foreground">
+      <div className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center">
+        <div className="scrollbar-none -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div className="segmented flex-shrink-0" role="group" aria-label="Cuándo">
+            {dateKeys.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onDateFilterChange(value)}
+                aria-pressed={dateFilter === value}
+              >
+                {DATE_FILTER_LABELS[value]}
+              </button>
+            ))}
+          </div>
+          {freeButton}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 lg:ml-auto lg:flex lg:items-center">
+          <SelectField
+            value={activeZone}
+            placeholder="Toda la ciudad"
+            label="Barrio"
+            options={ZONES.map((zone) => zone.name)}
+            onChange={onZoneChange}
+            className="lg:w-[190px]"
+          />
+          <SelectField
             value={activeSource}
             placeholder="Todas las fuentes"
+            label="Fuente"
             options={sources}
             labelMap={SOURCE_LABELS}
             onChange={onSourceChange}
+            className="lg:w-[210px]"
           />
-          {hasActiveFilters ? (
-            <button
-              onClick={onClear}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/80 px-3.5 text-sm font-semibold text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Limpiar
-            </button>
-          ) : null}
+          {clearButton ? <div className="col-span-2 lg:col-span-1 lg:ml-2">{clearButton}</div> : null}
         </div>
       </div>
 
-      <div className="scrollbar-none -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5">
-        <button
-          onClick={() => onCategoryChange(null)}
-          className={cn(
-            'h-9 flex-shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors',
-            activeCategory == null
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
-          )}
-        >
-          Todo
+      <div
+        className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto border-t-2 border-foreground px-4 py-3 sm:mx-0 sm:px-0"
+        role="group"
+        aria-label="Tema"
+      >
+        <button type="button" onClick={() => onCategoryChange(null)} aria-pressed={activeCategory == null} className="chip">
+          Todos los temas
         </button>
         {categories.map((category) => {
           const Icon = categoryMeta(category).icon;
           return (
             <button
               key={category}
+              type="button"
               onClick={() => onCategoryChange(activeCategory === category ? null : category)}
               aria-pressed={activeCategory === category}
-              className={cn(
-                'inline-flex h-9 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors',
-                activeCategory === category
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
+              className="chip"
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-4 w-4" strokeWidth={2.25} />
               {category}
             </button>
           );

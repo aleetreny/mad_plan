@@ -1,0 +1,46 @@
+[
+  {
+    "id": 134123,
+    "date": "{{WP_DAY1_LOCAL}}",
+    "date_gmt": "{{WP_DAY1_GMT}}",
+    "modified_gmt": "{{WP_DAY1_GMT}}",
+    "link": "https://revistagodot.com/a-puerta-cerrada-el-infierno-tiene-espejos/",
+    "title": {"rendered": "<i>A puerta cerrada</i>, el infierno tiene espejos"},
+    "excerpt": {"rendered": "<p>Ainhoa Amestoy dirige esta nueva versión de <i>A puerta cerrada</i> de Jean-Paul Sartre [&hellip;]</p>\n"},
+    "_embedded": {
+      "author": [{"name": "Redacción Godot"}],
+      "wp:featuredmedia": [{
+        "source_url": "https://fs.revistagodot.com/wp-content/uploads/2026/11/a-puerta-cerrada-scaled.jpg",
+        "media_details": {"sizes": {
+          "thumbnail": {"source_url": "https://fs.revistagodot.com/wp-content/uploads/2026/11/a-puerta-cerrada-150x150.jpg", "width": 150},
+          "large": {"source_url": "https://fs.revistagodot.com/wp-content/uploads/2026/11/a-puerta-cerrada-1024x683.jpg", "width": 1024}
+        }}
+      }],
+      "wp:term": [
+        [{"taxonomy": "category", "name": "Teatro"}, {"taxonomy": "category", "name": "Estrenos"}],
+        [{"taxonomy": "post_tag", "name": "Sartre"}]
+      ]
+    }
+  },
+  {
+    "id": 134000,
+    "date_gmt": "{{WP_DAY2_GMT}}",
+    "link": "https://revistagodot.com/imaginando-una-critica/",
+    "title": {"rendered": "Imaginando una crítica para el teatro de títeres (III)"},
+    "excerpt": {"rendered": "<p>Tercera entrega de la serie de opinión sobre la crítica de títeres.</p>"},
+    "_embedded": {
+      "wp:featuredmedia": [{"source_url": "https://fs.revistagodot.com/wp-content/uploads/logo-godot.png"}],
+      "wp:term": [[{"taxonomy": "category", "name": "Opinión"}]]
+    }
+  },
+  {
+    "id": 303576,
+    "date_gmt": "{{WP_DAY3_GMT}}",
+    "link": "https://madridsecreto.co/torres-kio-cumplen-30-anos/",
+    "title": {"rendered": "Las Torres KIO cumplen 30 años: la historia de los dos rascacielos inclinados"},
+    "excerpt": {"rendered": "<p>Una obra declarada ilegal Subastas fallidas y reanudación de los trabajos Quién es hoy el propietario de cada torre</p>\n"},
+    "_embedded": {
+      "wp:term": [[{"taxonomy": "category", "name": "Cultura"}]]
+    }
+  }
+]

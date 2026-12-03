@@ -1,8 +1,8 @@
 name: Actualizar datos MadPlan
 
 # Presupuesto (GitHub Pro, repo privado): 3.000 min/mes de Actions.
-# Este workflow corre 1 vez al día con tope duro de 45 min:
-#   peor caso 45 x 31 = 1.395 min/mes (~46% del presupuesto).
+# Cada ejecución reserva hasta 45 min de scraping y 15 min de Pages.
+# Techo de ambos jobs: 60 x 31 = 1.860 min/mes (62% del presupuesto).
 # En la práctica una ejecución normal tarda 12-20 min.
 on:
   schedule:
@@ -32,6 +32,8 @@ jobs:
     # 1.58 no soporta Chromium ahí. Subir a mano cuando Playwright la soporte.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      publication_sha: ${{ steps.publish.outputs.sha }}
 
     steps:
       - name: Checkout
@@ -43,7 +45,29 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Restaurar outputs por fuente (último dato bueno)
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+
+      - name: Restaurar snapshots de fuentes
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          # Lista fija: actions/cache versiona la caché con el texto de estas rutas,
+          # así que añadir o quitar una fuente no debe cambiarlo. El merge solo lee
+          # las fuentes de SCRAPER_JOBS, de modo que un snapshot sobrante no entra.
+          path: |
+            outputs/eventos_*.json
+            outputs/noticias_*.json
+            outputs/.source_health.json
+            !outputs/eventos_web.json
+            !outputs/noticias_web.json
+            !outputs/eventos_madrid_all.json
+            !outputs/noticias_madrid_all.json
+          key: madplan-snapshots-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: madplan-snapshots-v2-
+
+      - name: Migrar respaldos de la caché anterior
+        if: steps.restore.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -51,19 +75,10 @@ jobs:
             outputs/noticias_timeout.json
             outputs/noticias_gacetin_madrid.json
           key: madplan-sources-${{ github.run_id }}
-          restore-keys: |
-            madplan-sources-
+          restore-keys: madplan-sources-
 
-      - name: Reconciliar respaldos versionados con la caché
-        # La caché puede traer un output vacío o más viejo que el respaldo
-        # committeado (p. ej. de un run donde la fuente estaba bloqueada).
-        # Gana siempre el snapshot con scraped_en más reciente y no vacío.
-        run: python tools/reconcile_fallbacks.py
-
-      - name: Instalar dependencias
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+      - name: Reconciliar respaldos versionados
+        run: python tools/reconcile_fallbacks.py --restore-legacy-web
 
       - name: Cache de navegadores Playwright
         id: playwright-cache
@@ -76,6 +91,7 @@ jobs:
         run: python -m playwright install --with-deps chromium
 
       - name: Ejecutar pipeline
+        id: pipeline
         env:
           MAD_PLAN_TRIGGER_TYPE: scheduled
           MAD_PLAN_TRIGGER_SOURCE: github-actions
@@ -83,44 +99,73 @@ jobs:
           MAD_PLAN_FEVER_MODE: ${{ inputs.fever_mode || 'full' }}
         run: python tools/daily_trigger.py
 
-      - name: Guardar outputs por fuente en cache
-        if: always()
+      - name: Resumen de salud de las fuentes
+        if: always() && steps.pipeline.outcome != 'skipped' && steps.pipeline.outcome != ''
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          import os
+          from pathlib import Path
+          path = Path("outputs/pipeline_diario.json")
+          if not path.exists():
+              raise SystemExit("No se generó el manifiesto del pipeline")
+          manifest = json.loads(path.read_text())
+          if manifest.get("trigger", {}).get("run_id") != os.environ.get("GITHUB_RUN_ID"):
+              print("## MadPlan · La ejecución terminó antes de generar un manifiesto nuevo")
+              raise SystemExit(0)
+          health = manifest.get("health", {})
+          print(f"## MadPlan · {health.get('status', 'sin diagnóstico del run actual')}")
+          for error in health.get("publication_errors", []):
+              print(f"- {error}")
+          print("| Fuente | Estado | Vigentes | Fallos consecutivos |")
+          print("| --- | --- | ---: | ---: |")
+          for source in manifest.get("sources", []):
+              print(f"| {source['name']} | {source['status']} | {source.get('current_count', '—')} | {source.get('consecutive_failures', '—')} |")
+          PY
+
+      - name: Guardar snapshots aceptados y salud
+        if: ${{ !cancelled() && (steps.pipeline.outcome == 'success' || steps.pipeline.outcome == 'failure') }}
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
+          # Lista fija: actions/cache versiona la caché con el texto de estas rutas,
+          # así que añadir o quitar una fuente no debe cambiarlo. El merge solo lee
+          # las fuentes de SCRAPER_JOBS, de modo que un snapshot sobrante no entra.
           path: |
             outputs/eventos_*.json
-            outputs/noticias_timeout.json
-            outputs/noticias_gacetin_madrid.json
-          key: madplan-sources-${{ github.run_id }}
+            outputs/noticias_*.json
+            outputs/.source_health.json
+            !outputs/eventos_web.json
+            !outputs/noticias_web.json
+            !outputs/eventos_madrid_all.json
+            !outputs/noticias_madrid_all.json
+          key: madplan-snapshots-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Publicar feeds web en el repositorio
+        id: publish
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Nunca commitear un respaldo vacío o más viejo que el ya versionado.
-          python tools/reconcile_fallbacks.py
-          git add -f outputs/eventos_web.json outputs/noticias_web.json outputs/pipeline_diario.json outputs/geocode_cache.json
-          # Respaldo versionado de las fuentes que bloquean IPs de datacenter:
-          # si el runner logró scrapearlas, se refrescan; si no, quedan como están.
-          git add -f outputs/eventos_eventbrite.json outputs/eventos_ticketmaster.json outputs/eventos_biblioteca_nacional.json || true
-          if git diff --cached --quiet; then
-            echo "Sin cambios en los feeds; no se crea commit."
-            exit 0
+          git add outputs/eventos_web.json outputs/noticias_web.json outputs/pipeline_diario.json outputs/geocode_cache.json
+          git add outputs/eventos_eventbrite.json outputs/eventos_ticketmaster.json outputs/eventos_biblioteca_nacional.json
+          if ! git diff --cached --quiet; then
+            git commit -m "data: actualización diaria de feeds"
+            # main puede haber avanzado durante el scraping (p. ej. un push de
+            # código): se rebasa encima para no perder la publicación de la noche.
+            git pull --rebase origin "$BRANCH_NAME"
+            git push origin "HEAD:$BRANCH_NAME"
           fi
-          git commit -m "data: actualización diaria de feeds"
-          git pull --rebase origin ${{ github.ref_name }}
-          git push origin HEAD:${{ github.ref_name }}
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  # El push del bot no dispara otros workflows, así que la web se
-  # redespliega aquí mismo con los datos frescos. Si Pages aún no está
-  # activado en Settings, este job falla sin afectar a los datos
-  # (continue-on-error).
+  # El push del bot no dispara el workflow de Pages. Desplegar el SHA que
+  # pasó las validaciones, incluso si main avanza entre los dos jobs.
   deploy-web:
     needs: scrape
     # Imagen fijada para que un salto de ubuntu-latest no rompa el deploy.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    continue-on-error: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -128,7 +173,7 @@ jobs:
       - name: Checkout (con los feeds recién publicados)
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ needs.scrape.outputs.publication_sha }}
 
       - name: Set up Node
         uses: actions/setup-node@v4

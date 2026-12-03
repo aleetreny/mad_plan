@@ -13,10 +13,12 @@ import html
 import json
 import logging
 import re
+import time
 import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup, Tag
@@ -30,7 +32,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://espacio.fundaciontelefonica.com"
-REST_EVENTS_URL = f"{BASE_URL}/wp-json/wp/v2/tribe_events?per_page=100&_embed=1"
+AGENDA_URL = f"{BASE_URL}/events/lista/"
+EXHIBITIONS_URL = f"{BASE_URL}/agenda/exposiciones/"
+MAX_AGENDA_PAGES = 5
 OUTPUT_FILE = (
     Path(__file__).resolve().parent.parent
     / "outputs"
@@ -144,12 +148,6 @@ def _canonicalize_category(value: Any) -> str:
     if not text:
         return ""
     return CATEGORY_LABEL_MAP.get(_normalize_text(text), text)
-
-
-def _request_json(session: requests.Session, url: str) -> Any:
-    response = session.get(url, timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-    return response.json()
 
 
 def _request_html(session: requests.Session, url: str) -> BeautifulSoup:
@@ -401,30 +399,38 @@ def _build_record(session: requests.Session, item: dict[str, Any]) -> dict[str, 
 
     soup = _request_html(session, url)
     event_payload = _extract_event_json_ld(soup)
-    if _is_online_only(event_payload):
+    if (not event_payload or _is_online_only(event_payload)
+            or str(event_payload.get("eventStatus", "")).endswith(("EventCancelled", "EventPostponed"))):
         return None
 
-    detail_text = _clean_text(soup.get_text(" ", strip=True))
+    detail_text = _extract_detail_content(soup) or _extract_description(item, event_payload) or ""
     categories = [
         _canonicalize_category(value)
         for value in _extract_embedded_terms(item, "tribe_events_cat")
     ]
-    categories = [value for value in categories if value]
+    categories = [value for value in categories if value] or item.get("categories", [])
     tags = _extract_embedded_terms(item, "post_tag")
     sessions, session_booking_url = _extract_session_rows(soup)
     calendar_start, calendar_end = _extract_calendar_range(soup)
 
-    if sessions:
+    schema_start = _clean_text(event_payload.get("startDate")) or None
+    schema_end = _clean_text(event_payload.get("endDate")) or None
+    is_exhibition = "Exposicion" in categories
+    if sessions and not is_exhibition:
+        sessions.sort(key=lambda slot: slot["inicio"] or slot["fecha"])
         start_value = sessions[0]["inicio"] or sessions[0]["fecha"]
         end_value = sessions[-1]["fin"] or sessions[-1]["inicio"] or sessions[-1]["fecha"]
         available_dates = [session["inicio"] or session["fecha"] for session in sessions]
     else:
-        start_value = calendar_start or _clean_text(event_payload.get("startDate")) or None
-        end_value = calendar_end or _clean_text(event_payload.get("endDate")) or start_value
+        start_value = schema_start or calendar_start
+        end_value = schema_end or calendar_end or start_value
         available_dates = []
 
     price = _extract_price(detail_text)
-    if price is None:
+    if price is None and re.search(
+        r"\b(?:entrada|acceso|actividad|asistencia|experiencia) (?:es )?(?:gratuit[oa]|libre)\b",
+        _normalize_text(detail_text),
+    ):
         price = 0.0
 
     description = _extract_description(item, event_payload)
@@ -443,6 +449,7 @@ def _build_record(session: requests.Session, item: dict[str, Any]) -> dict[str, 
         "fecha_inicio": start_value,
         "fecha_fin": end_value,
         "fechas_disponibles": available_dates,
+        "sesiones_explicitas": bool(available_dates),
         "categorias": categories,
         "etiquetas": tags,
         "url": url,
@@ -454,7 +461,6 @@ def _build_record(session: requests.Session, item: dict[str, Any]) -> dict[str, 
             "rest_id": item.get("id"),
             "event_attendance_mode": _clean_text(event_payload.get("eventAttendanceMode")) or None,
             "event_status": _clean_text(event_payload.get("eventStatus")) or None,
-            "precio_inferido_desde_politica_venue": price == 0.0,
             "sesiones_fuente": sessions,
         },
     }
@@ -473,14 +479,43 @@ def _drop_shared_booking_urls(records: list[dict[str, Any]]) -> list[dict[str, A
     return records
 
 
+def _discover_events(session: requests.Session) -> list[dict[str, Any]]:
+    discovered = {}
+    page = AGENDA_URL
+    visited = set()
+    for _ in range(MAX_AGENDA_PAGES):
+        if page in visited:
+            break
+        visited.add(page)
+        soup = _request_html(session, page)
+        for link in soup.select("a.tribe-events-calendar-list__event-title-link[href]"):
+            url = urljoin(BASE_URL, link["href"])
+            discovered[url] = {"link": url}
+        next_page = soup.select_one("a.tribe-events-c-nav__next[href], a.tribe-events-c-top-bar__nav-link--next[href]")
+        if not next_page:
+            break
+        page = urljoin(BASE_URL, next_page["href"])
+        time.sleep(0.5)
+
+    exhibitions = _request_html(session, EXHIBITIONS_URL)
+    for link in exhibitions.select('main section.sec_expo:not(#pasadas) .event .wrapimg a[href*="/evento/"]'):
+        if link.find_parent("section").get("id") not in {"actuales", "proximas", "permanentes"}:
+            continue
+        url = urljoin(BASE_URL, link["href"])
+        discovered[url] = {"link": url, "categories": ["Exposicion"]}
+    return list(discovered.values())
+
+
 def scrape_espacio_fundacion_telefonica() -> list[dict[str, Any]]:
     session = requests.Session()
     session.headers.update(HEADERS)
-    discovered = _request_json(session, REST_EVENTS_URL)
-    log.info("Found %d Espacio Fundacion Telefonica items in REST discovery", len(discovered))
+    discovered = _discover_events(session)
+    log.info("Found %d Telefónica items in the public agenda", len(discovered))
 
     records: list[dict[str, Any]] = []
     for index, item in enumerate(discovered, start=1):
+        if index > 1:
+            time.sleep(0.4)
         try:
             log.info(
                 "Fetching Espacio Fundacion Telefonica detail %d/%d: %s",
@@ -497,6 +532,8 @@ def scrape_espacio_fundacion_telefonica() -> list[dict[str, Any]]:
 
     records = _drop_shared_booking_urls(records)
     normalized = normalize_plan_records(records, source=SOURCE_NAME)
+    if not normalized:
+        raise RuntimeError("Telefónica public agenda returned no current plans")
     OUTPUT_FILE.write_text(
         json.dumps(normalized, indent=2, ensure_ascii=False), encoding="utf-8"
     )

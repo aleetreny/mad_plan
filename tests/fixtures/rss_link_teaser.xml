@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+	<channel>
+		<title><![CDATA[ Cultura y ocio en Madrid | Diario de ejemplo ]]></title>
+		<link>https://noticias.example.org/</link>
+		<item>
+			<title>
+			<![CDATA[
+			Inverfest amplía escenarios en su 13ª edición con 139 conciertos en Madrid			]]>
+			</title>
+			<description>
+				<![CDATA[
+						&nbsp;<a href="https://noticias.example.org/inverfest-amplia-escenarios-139-conciertos">Leer</a>
+				]]>
+			</description>
+			<author><![CDATA[ redaccion@example.org (Redacción) ]]></author>
+			<link>
+				<![CDATA[https://noticias.example.org/inverfest-amplia-escenarios-139-conciertos]]>
+			</link>
+			<category><![CDATA[ Música ]]></category>
+			<media:description type="html"><![CDATA[ Pie de foto del cartel. ]]></media:description>
+			<media:title><![CDATA[ Cultura y ocio en Madrid: planes y agenda ]]></media:title>
+			<media:content url="https://noticias.example.org/fotos/1/em_inverfest_A1B2C3.jpeg" medium="image" width="2500" height="1406" type="image/jpeg"/>
+			<guid isPermaLink="true"><![CDATA[https://noticias.example.org/inverfest-amplia-escenarios-139-conciertos]]></guid>
+			<pubDate>{{RFC_DAY1}}</pubDate>
+		</item>
+		<item>
+			<title><![CDATA[ Fallece a los 93 años un actor británico ]]></title>
+			<description><![CDATA[ &nbsp;<a href="https://noticias.example.org/fallece-actor">Leer</a> ]]></description>
+			<link><![CDATA[https://noticias.example.org/fallece-actor]]></link>
+			<media:content url="https://noticias.example.org/fotos/1/em_actor_D4E5F6.jpeg" medium="image" width="1200" height="800" type="image/jpeg"/>
+			<pubDate>{{RFC_DAY2}}</pubDate>
+		</item>
+		<item>
+			<title><![CDATA[ Pistas de hielo en Madrid esta Navidad: horarios y precios ]]></title>
+			<description><![CDATA[ &nbsp;<a href="https://noticias.example.org/pistas-hielo">Leer</a> ]]></description>
+			<link><![CDATA[https://noticias.example.org/pistas-hielo]]></link>
+			<media:content url="https://noticias.example.org/images/logo-diario.png" medium="image" type="image/png"/>
+			<pubDate>{{RFC_DAY3}}</pubDate>
+		</item>
+		<item>
+			<title><![CDATA[ Un artículo de hace dos meses ]]></title>
+			<description><![CDATA[ &nbsp;<a href="https://noticias.example.org/viejo">Leer</a> ]]></description>
+			<link><![CDATA[https://noticias.example.org/viejo]]></link>
+			<pubDate>{{RFC_OLD}}</pubDate>
+		</item>
+	</channel>
+</rss>

@@ -1,7 +1,6 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { CalendarDays, Dices, Loader2, MapPin, Search, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { ArrowRight, Loader2, Map as MapIcon } from 'lucide-react';
 import { SeoHead } from '../../app/seo/SeoHead';
-import { getCurrentThemeTime } from '../../domain/madplan/formatters';
 import {
   deriveCityStats,
   deriveFacetOptions,
@@ -13,12 +12,14 @@ import {
 import { PAGE_SIZE } from '../../domain/madplan/constants';
 import { useUser } from '../preferences/context/useUser';
 import { useMadPlanData } from '../../shared/hooks/useMadPlanData';
+import { BrandLockup } from '../../shared/ui/BrandMark';
 import { EventCard } from '../../shared/ui/EventCard';
 import { EventModal } from '../../shared/ui/EventModal';
 import { Navbar } from '../../shared/ui/Navbar';
 import { NewsCard } from '../../shared/ui/NewsCard';
-import type { MadPlanEvent } from '../../domain/madplan/types';
+import type { MadPlanEvent, MadPlanNews } from '../../domain/madplan/types';
 import { AgendaDrawer } from '../agenda/AgendaDrawer';
+import { HeroToday } from './HeroToday';
 import { FilterBar } from './FilterBar';
 import { QuizModal } from '../preferences/QuizModal';
 import { VibeSelector } from '../preferences/VibeSelector';
@@ -26,12 +27,7 @@ import { useDiscoveryState } from './useDiscoveryState';
 
 const MapView = lazy(() => import('./MapView').then((module) => ({ default: module.MapView })));
 
-const DAYPART_LINE: Record<ReturnType<typeof getCurrentThemeTime>, (n: string) => string> = {
-  morning: (n) => `Madrid amanece con ${n} planes`,
-  afternoon: (n) => `Madrid encara la tarde con ${n} planes`,
-  evening: (n) => `Madrid estira el día con ${n} planes`,
-  night: (n) => `Madrid trasnocha con ${n} planes`,
-};
+const PAD = 'px-4 sm:px-8 lg:px-10';
 
 function formatUpdatedAt(updatedAt: Date | null): string | null {
   if (!updatedAt) return null;
@@ -41,6 +37,66 @@ function formatUpdatedAt(updatedAt: Date | null): string | null {
   if (diffHours < 24) return `hace ${diffHours} h`;
   const diffDays = Math.round(diffHours / 24);
   return diffDays === 1 ? 'ayer' : `hace ${diffDays} días`;
+}
+
+/**
+ * Latest items taking turns between outlets, so one prolific source cannot
+ * fill the whole strip. `items` must already be sorted newest first.
+ */
+function pickAcrossSources(items: MadPlanNews[], count: number): MadPlanNews[] {
+  const queues = new Map<string, MadPlanNews[]>();
+  items.forEach((item) => {
+    const queue = queues.get(item.fuente) ?? [];
+    queue.push(item);
+    queues.set(item.fuente, queue);
+  });
+  const picked: MadPlanNews[] = [];
+  while (picked.length < count && Array.from(queues.values()).some((queue) => queue.length > 0)) {
+    queues.forEach((queue) => {
+      const next = queue.shift();
+      if (next && picked.length < count) picked.push(next);
+    });
+  }
+  return picked;
+}
+
+/**
+ * Cabecera de sección del cartel: un bloque de tinta con la cifra real de la
+ * sección (cuántos planes, cuántas noticias) y el título entre dos filetes.
+ */
+function SectionHeading({
+  count,
+  title,
+  lede,
+  action,
+  id,
+}: {
+  count: number | string;
+  title: string;
+  lede?: string;
+  action?: ReactNode;
+  id?: string;
+}) {
+  return (
+    <div className="border-y-[3px] border-foreground">
+      <div className="flex flex-wrap items-stretch">
+        <div className="flex min-w-[96px] items-center justify-center bg-foreground px-4 py-4 text-background sm:min-w-[128px] sm:px-5">
+          <span className="display-caps tabular text-[30px] sm:text-[42px]">
+            {typeof count === 'number' ? count.toLocaleString('es-ES') : count}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <h2 id={id} className="display-caps text-[22px] sm:text-[27px]">
+              {title}
+            </h2>
+            {lede ? <p className="mt-1.5 text-[14.5px] text-muted-foreground">{lede}</p> : null}
+          </div>
+          {action}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function Dashboard() {
@@ -60,6 +116,7 @@ export function Dashboard() {
   const [selectedEvent, setSelectedEvent] = useState<MadPlanEvent | null>(null);
   const [agendaOpen, setAgendaOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
+  const [newsSource, setNewsSource] = useState<string | null>(null);
   const {
     state,
     clearAll,
@@ -83,6 +140,20 @@ export function Dashboard() {
   );
   const featuredEvents = useMemo(() => deriveFeaturedEvents(events, profile), [events, profile]);
   const stats = useMemo(() => deriveCityStats(events, news), [events, news]);
+  const radarNews = useMemo(() => pickAcrossSources(news, 3), [news]);
+  const newsBySource = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    news.forEach((item) => {
+      const entry = counts.get(item.fuente) ?? { label: item.sourceLabel, count: 0 };
+      entry.count += 1;
+      counts.set(item.fuente, entry);
+    });
+    return Array.from(counts.entries()).sort((left, right) => right[1].count - left[1].count);
+  }, [news]);
+  const visibleNews = useMemo(
+    () => (newsSource ? news.filter((item) => item.fuente === newsSource) : news),
+    [news, newsSource],
+  );
   const agendaEvents = events.filter((event) => profile.agenda.includes(event.id));
   const filtersActive = hasActiveFilters(state);
   const updatedLabel = formatUpdatedAt(updatedAt);
@@ -98,6 +169,7 @@ export function Dashboard() {
     return rankedEvents.filter((entry) => !featuredIds.has(entry.event.id));
   }, [rankedEvents, featuredShown]);
   const visibleEvents = deriveVisibleEvents(gridEvents, state.showCount);
+  const remaining = gridEvents.length - state.showCount;
 
   // Deep-link del detalle: abrir un plan escribe ?plan=<id> en la URL, de
   // modo que el enlace se puede compartir y restaurar tal cual.
@@ -127,36 +199,43 @@ export function Dashboard() {
     openEvent(candidates[Math.floor(Math.random() * candidates.length)]);
   }
 
-  const filterBar = (
-    <FilterBar
-      categories={facets.categories}
-      sources={facets.sources}
-      activeCategory={state.category}
-      activeSource={state.source}
-      dateFilter={state.dateFilter}
-      freeOnly={state.freeOnly}
-      activeZone={state.zone}
-      onCategoryChange={setCategory}
-      onSourceChange={setSource}
-      onDateFilterChange={setDateFilter}
-      onFreeOnlyChange={setFreeOnly}
-      onZoneChange={setZone}
-      onClear={clearAll}
-      hasActiveFilters={filtersActive}
-    />
-  );
+  function scrollToPlans() {
+    document.getElementById('planes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
-  // Skeletons con la forma real de las tarjetas: la página "aparece" en vez
+  function changeView(view: typeof state.view) {
+    setView(view);
+    window.scrollTo({ top: 0 });
+  }
+
+  const filterProps = {
+    categories: facets.categories,
+    sources: facets.sources,
+    activeCategory: state.category,
+    activeSource: state.source,
+    dateFilter: state.dateFilter,
+    freeOnly: state.freeOnly,
+    activeZone: state.zone,
+    onCategoryChange: setCategory,
+    onSourceChange: setSource,
+    onDateFilterChange: setDateFilter,
+    onFreeOnlyChange: setFreeOnly,
+    onZoneChange: setZone,
+    onClear: clearAll,
+    hasActiveFilters: filtersActive,
+  };
+
+  // Esqueletos con la forma real de las tarjetas: la página «aparece» en vez
   // de mostrar un spinner vacío mientras baja el feed.
   const loadingBlock = (
-    <div aria-busy="true" aria-label="Cargando planes" className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div aria-busy="true" aria-label="Cargando planes" className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: 8 }).map((_, index) => (
-        <div key={index} className="flex animate-pulse overflow-hidden rounded-2xl border border-border/60 bg-card sm:flex-col sm:rounded-3xl">
-          <div className="h-[122px] w-[112px] flex-shrink-0 bg-muted sm:aspect-[16/9] sm:h-auto sm:w-full" />
-          <div className="flex-1 space-y-2.5 p-4">
-            <div className="h-3 w-1/3 rounded-full bg-muted" />
-            <div className="h-4 w-5/6 rounded-full bg-muted" />
-            <div className="h-3 w-2/3 rounded-full bg-muted" />
+        <div key={index} className="card flex animate-pulse overflow-hidden sm:flex-col">
+          <div className="h-[132px] w-[116px] flex-shrink-0 bg-muted sm:aspect-[16/10] sm:h-auto sm:w-full" />
+          <div className="flex-1 space-y-3 p-4">
+            <div className="h-5 w-1/3 bg-muted" />
+            <div className="h-4 w-5/6 bg-muted" />
+            <div className="h-3 w-2/3 bg-muted" />
           </div>
         </div>
       ))}
@@ -164,301 +243,287 @@ export function Dashboard() {
   );
 
   return (
-    <>
-      <SeoHead events={events} news={news} />
-      <Navbar
-        view={state.view}
-        onViewChange={setView}
-        agendaCount={agendaEvents.length}
-        onOpenAgenda={() => setAgendaOpen(true)}
-      />
+    // El marco del cartel: una columna con filetes laterales en pantallas anchas.
+    <div className="pb-safe-nav">
+      <div className="mx-auto min-h-screen w-full max-w-[1320px] md:border-x-[3px] md:border-foreground">
+        <SeoHead events={events} news={news} />
+        <Navbar
+          view={state.view}
+          onViewChange={changeView}
+          agendaCount={agendaEvents.length}
+          onOpenAgenda={() => setAgendaOpen(true)}
+        />
 
-      <main id="main-content" className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-4 py-6 md:px-6 md:py-8">
-        {state.view === 'list' ? (
-          <>
-            <section className="anim-fade-up masthead-rule pt-2">
-              <p className="text-[13px] font-medium text-muted-foreground first-letter:uppercase">
-                {new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }).format(new Date())}
-                <span className="mx-2 text-primary">·</span>
-                {DAYPART_LINE[getCurrentThemeTime()](stats.today.toLocaleString('es-ES'))}
-              </p>
+        <main id="main-content">
+          {state.view === 'list' ? (
+            <>
+              <HeroToday
+                events={events}
+                loading={loading}
+                sourcesCount={facets.sources.length}
+                query={state.query}
+                dateFilter={state.dateFilter}
+                freeOnly={state.freeOnly}
+                answeredQuiz={profile.answeredQuiz}
+                onQueryChange={setQuery}
+                onDateFilterChange={setDateFilter}
+                onFreeOnlyChange={setFreeOnly}
+                onCategoryPick={setCategory}
+                onOpenEvent={openEvent}
+                onOpenQuiz={() => setQuizOpen(true)}
+                onSurprise={surpriseMe}
+                onShowPlans={() => window.setTimeout(scrollToPlans, 60)}
+              />
 
-              <h2 className="mt-3 max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
-                Qué hacer en Madrid, <em className="marker-underline">resuelto</em>.
-              </h2>
-              <p className="mt-4 max-w-xl text-[15px] leading-7 text-muted-foreground">
-                Conciertos, expos, mercados y rutas de {facets.sources.length} agendas distintas,
-                cruzadas y sin duplicados. Lo que antes eran veinte pestañas, ahora es esta.
-              </p>
-
-              <div className="mt-6 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-center">
-                <label className="min-w-0 flex-1">
-                  <span className="sr-only">Buscar planes en Madrid</span>
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      data-testid="search-input"
-                      value={state.query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Busca por artista, sala, barrio o tema…"
-                      className="h-13 w-full rounded-2xl border border-border bg-card pl-11 pr-10 text-[15px] shadow-[0_2px_0_var(--border)] outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:shadow-[0_2px_0_var(--primary)]"
-                    />
-                    {state.query ? (
-                      <button
-                        onClick={() => setQuery('')}
-                        aria-label="Borrar búsqueda"
-                        className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    ) : null}
-                  </div>
-                </label>
-                <button
-                  onClick={surpriseMe}
-                  className="inline-flex h-13 flex-shrink-0 items-center justify-center gap-2 rounded-2xl border border-foreground bg-foreground px-5 text-sm font-semibold text-background transition-transform hover:-translate-y-0.5"
-                  title="Abre un plan al azar de esta semana"
-                >
-                  <Dices className="h-4.5 w-4.5" />
-                  Sorpréndeme
-                </button>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                <button
-                  onClick={() => setDateFilter(state.dateFilter === 'today' ? 'all' : 'today')}
-                  aria-pressed={state.dateFilter === 'today'}
-                  className={`link-chip ${state.dateFilter === 'today' ? 'link-chip-active' : ''}`}
-                >
-                  Hoy tengo hueco
-                </button>
-                <button
-                  onClick={() => setDateFilter(state.dateFilter === 'weekend' ? 'all' : 'weekend')}
-                  aria-pressed={state.dateFilter === 'weekend'}
-                  className={`link-chip ${state.dateFilter === 'weekend' ? 'link-chip-active' : ''}`}
-                >
-                  Planazo de finde
-                </button>
-                <button
-                  onClick={() => setFreeOnly(!state.freeOnly)}
-                  aria-pressed={state.freeOnly}
-                  className={`link-chip ${state.freeOnly ? 'link-chip-active' : ''}`}
-                >
-                  A coste cero
-                </button>
-                <button onClick={() => setQuizOpen(true)} className="link-chip">
-                  {profile.answeredQuiz ? 'Afinar mi perfil' : 'Dime qué me pega'}
-                </button>
-              </div>
-
-              <p className="mt-5 pb-5 text-xs text-muted-foreground/80">
-                {stats.total.toLocaleString('es-ES')} planes vivos · {stats.freeToday} gratis hoy
-                {updatedLabel ? ` · actualizado ${updatedLabel}` : ''}
-              </p>
-            </section>
-
-            <section aria-label="Elige tu vibe">
-              <VibeSelector current={profile.vibe} onSelect={setVibe} />
-            </section>
-
-            {featuredShown.length > 0 ? (
-              <section className="space-y-3">
-                <div className="flex items-end justify-between gap-3">
-                  <div>
-                    <p className="kicker">Para ti</p>
-                    <h3 className="font-display text-xl font-bold sm:text-2xl">Elegidos con tu criterio</h3>
-                  </div>
-                  <button
-                    onClick={() => setQuizOpen(true)}
-                    className="text-sm font-semibold text-primary hover:underline"
-                  >
-                    Ajustar preferencias
-                  </button>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {featuredShown.map(({ event, score }, index) => (
-                    <EventCard
-                      key={`featured-${event.id}`}
-                      event={event}
-                      matchScore={score}
-                      inAgenda={isInAgenda(event.id)}
-                      onOpen={() => openEvent(event)}
-                      onToggleAgenda={() =>
-                        isInAgenda(event.id) ? removeFromAgenda(event.id) : addToAgenda(event.id)
-                      }
-                      priority={index === 0}
-                    />
-                  ))}
-                </div>
+              <section aria-label="Qué te apetece" className={`${PAD} border-b-[3px] border-foreground py-5`}>
+                <VibeSelector current={profile.vibe} onSelect={setVibe} />
               </section>
-            ) : null}
 
-            <section className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="kicker">La agenda</p>
-                  <h3 className="font-display text-xl font-bold sm:text-2xl">Todos los planes</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {gridEvents.length.toLocaleString('es-ES')}{' '}
-                    {gridEvents.length === 1 ? 'plan' : 'planes'}
-                    {filtersActive ? ' con los filtros actuales' : ' en Madrid'}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setView('map')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/70 px-4 py-2 text-sm font-semibold hover:bg-muted/50"
-                >
-                  <MapPin className="h-4 w-4" />
-                  Ver en mapa
-                </button>
-              </div>
-
-              {filterBar}
-
-              {loading ? loadingBlock : null}
-
-              {!loading && error ? (
-                <div className="rounded-3xl border border-red-300/50 bg-red-500/10 p-6 text-sm leading-6 text-red-600">
-                  {error}
-                </div>
-              ) : null}
-
-              {!loading && !error && gridEvents.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-border/80 bg-card/45 p-10 text-center">
-                  <h3 className="font-display text-2xl font-bold">Nada por aquí con esos filtros</h3>
-                  <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                    Prueba a quitar un filtro, cambiar de zona o ampliar el rango de fechas.
-                  </p>
-                  <button
-                    onClick={clearAll}
-                    className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-                  >
-                    Quitar filtros
-                  </button>
-                </div>
-              ) : null}
-
-              {!loading && gridEvents.length > 0 ? (
-                <>
-                  <div className="grid gap-3 min-[480px]:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {visibleEvents.map(({ event, score }, index) => (
+              {featuredShown.length > 0 ? (
+                <section className="-mt-[3px]">
+                  <SectionHeading
+                    count={featuredShown.length}
+                    title="Elegidos para ti"
+                    lede="Según lo que nos has contado y lo que pasa esta semana."
+                    action={
+                      <button type="button" onClick={() => setQuizOpen(true)} className="text-link text-[14px] uppercase tracking-[0.06em]">
+                        Ajustar
+                      </button>
+                    }
+                  />
+                  <div className={`${PAD} grid gap-4 py-7 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3`}>
+                    {featuredShown.map(({ event, score }, index) => (
                       <EventCard
-                        key={event.id}
+                        key={`featured-${event.id}`}
                         event={event}
-                        matchScore={profile.answeredQuiz || profile.vibe ? score : undefined}
+                        matchScore={score}
                         inAgenda={isInAgenda(event.id)}
                         onOpen={() => openEvent(event)}
                         onToggleAgenda={() =>
                           isInAgenda(event.id) ? removeFromAgenda(event.id) : addToAgenda(event.id)
                         }
-                        priority={index === 0 && state.showCount === PAGE_SIZE}
+                        priority={index === 0}
                       />
                     ))}
                   </div>
+                </section>
+              ) : null}
 
-                  {state.showCount < gridEvents.length ? (
-                    <div className="flex justify-center pt-1">
-                      <button
-                        onClick={loadMore}
-                        className="rounded-full border border-border/80 bg-card px-6 py-3 text-sm font-semibold transition-colors hover:bg-muted/60"
-                      >
-                        Ver más planes ({(gridEvents.length - state.showCount).toLocaleString('es-ES')} más)
+              <section id="planes" className="-mt-[3px] scroll-mt-[61px] md:scroll-mt-[69px]">
+                <SectionHeading
+                  count={loading ? '…' : gridEvents.length}
+                  title="Todos los planes"
+                  lede={
+                    loading
+                      ? 'Cargando planes…'
+                      : `${filtersActive ? 'Con los filtros actuales' : 'En Madrid y alrededores'}${state.zone ? `, cerca de ${state.zone}` : ''}.`
+                  }
+                  action={
+                    <button type="button" onClick={() => changeView('map')} className="btn btn-outline !min-h-10 !px-4">
+                      <MapIcon className="h-4 w-4" strokeWidth={2.5} />
+                      Ver en el mapa
+                    </button>
+                  }
+                />
+
+                <div className={`${PAD} space-y-6 pb-12 pt-6`}>
+                  <FilterBar {...filterProps} />
+
+                  {loading ? loadingBlock : null}
+
+                  {!loading && error ? (
+                    <div role="alert" className="card border-hot p-5 text-[15px] leading-6">
+                      <p className="font-bold">No hemos podido cargar la agenda.</p>
+                      <p className="mt-1 text-muted-foreground">{error}</p>
+                    </div>
+                  ) : null}
+
+                  {!loading && !error && gridEvents.length === 0 ? (
+                    <div className="card px-6 py-12 text-center">
+                      <h3 className="display-caps text-[28px]">Nada con estos filtros</h3>
+                      <p className="mx-auto mt-3 max-w-md text-[15px] leading-6 text-muted-foreground">
+                        Quita algún filtro, prueba otro barrio o amplía las fechas.
+                      </p>
+                      <button type="button" onClick={clearAll} className="btn btn-ink mt-6">
+                        Quitar filtros
                       </button>
                     </div>
                   ) : null}
-                </>
-              ) : null}
-            </section>
 
-            {news.length > 0 ? (
-              <section className="space-y-3 rounded-3xl border border-border/70 bg-card/60 p-5">
-                <div className="flex items-end justify-between gap-3">
-                  <div>
-                    <p className="kicker">El radar</p>
-                    <h3 className="font-display text-xl font-bold">Lo que se cuece en Madrid</h3>
-                  </div>
-                  <button
-                    onClick={() => setView('news')}
-                    className="text-sm font-semibold text-primary hover:underline"
-                  >
-                    Todas las noticias
-                  </button>
-                </div>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  {news.slice(0, 3).map((item) => (
-                    <NewsCard key={item.id} news={item} />
-                  ))}
+                  {!loading && gridEvents.length > 0 ? (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+                        {visibleEvents.map(({ event, score }, index) => (
+                          <EventCard
+                            key={event.id}
+                            event={event}
+                            matchScore={profile.answeredQuiz || profile.vibe ? score : undefined}
+                            inAgenda={isInAgenda(event.id)}
+                            onOpen={() => openEvent(event)}
+                            onToggleAgenda={() =>
+                              isInAgenda(event.id) ? removeFromAgenda(event.id) : addToAgenda(event.id)
+                            }
+                            priority={index === 0 && state.showCount === PAGE_SIZE}
+                          />
+                        ))}
+                      </div>
+
+                      {remaining > 0 ? (
+                        <div className="flex flex-col items-center gap-2.5 pt-3">
+                          <button type="button" onClick={loadMore} className="btn btn-ink min-w-[240px]">
+                            Ver más planes
+                          </button>
+                          <p className="label-caps tabular text-muted-foreground">
+                            Quedan {remaining.toLocaleString('es-ES')}
+                          </p>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
                 </div>
               </section>
-            ) : null}
-          </>
-        ) : null}
 
-        {state.view === 'map' ? (
-          <section className="space-y-4">
-            <div>
-              <p className="kicker">El plano</p>
-              <h2 className="font-display text-2xl font-bold sm:text-3xl">Madrid, calle a calle</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {rankedEvents.length.toLocaleString('es-ES')} planes con los filtros actuales. Toca un punto para ver qué hay.
-              </p>
-            </div>
-            {filterBar}
-            {loading ? (
-              loadingBlock
+              {radarNews.length > 0 ? (
+                <section className="pb-12">
+                  <SectionHeading
+                    count={news.length}
+                    title="Lo que se cuece en Madrid"
+                    lede="Las últimas noticias de cultura, ocio y ciudad."
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => changeView('news')}
+                        className="text-link inline-flex items-center gap-1.5 text-[14px] uppercase tracking-[0.06em]"
+                      >
+                        Todas las noticias
+                        <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+                      </button>
+                    }
+                  />
+                  <div className={`${PAD} grid gap-4 pt-6 md:grid-cols-3 md:gap-5`}>
+                    {radarNews.map((item) => (
+                      <NewsCard key={item.id} news={item} />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          ) : null}
+
+          {state.view === 'map' ? (
+            loading ? (
+              <div className="grid h-[calc(100dvh-128px)] min-h-[420px] place-items-center bg-muted md:h-[calc(100dvh-72px)]">
+                <Loader2 className="h-8 w-8 animate-spin" aria-label="Cargando el mapa" />
+              </div>
             ) : (
               <Suspense
                 fallback={
-                  <div className="grid min-h-[560px] place-items-center rounded-3xl border border-border/70 bg-card/50">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <div className="grid h-[calc(100dvh-128px)] min-h-[420px] place-items-center bg-muted md:h-[calc(100dvh-72px)]">
+                    <Loader2 className="h-8 w-8 animate-spin" aria-label="Cargando el mapa" />
                   </div>
                 }
               >
-                <MapView events={rankedEvents.map((entry) => entry.event)} onOpenEvent={openEvent} />
+                <MapView
+                  events={rankedEvents.map((entry) => entry.event)}
+                  totalFiltered={rankedEvents.length}
+                  onOpenEvent={openEvent}
+                  controls={<FilterBar {...filterProps} tone="compact" />}
+                />
               </Suspense>
-            )}
-          </section>
-        ) : null}
+            )
+          ) : null}
 
-        {state.view === 'news' ? (
-          <section className="space-y-4">
-            <div>
-              <p className="kicker">El radar</p>
-              <h2 className="font-display text-2xl font-bold sm:text-3xl">Actualidad de Madrid</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Lo último sobre cultura, ocio y ciudad, directo de los medios locales.
-              </p>
-            </div>
-            {loading ? loadingBlock : null}
-            {!loading && news.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border/80 bg-card/45 p-10 text-center">
-                <h3 className="font-display text-xl font-bold">Sin noticias recientes</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  El radar se rellena con cada actualización diaria de datos.
+          {state.view === 'news' ? (
+            <section className="pb-12">
+              <div className={`${PAD} border-b-[3px] border-foreground pb-9 pt-10`}>
+                <p className="label-caps">Actualidad</p>
+                <h2 className="display-caps mt-4 text-[clamp(42px,7vw,84px)]">
+                  <span className="block">Lo que pasa</span>{' '}
+                  <span className="block text-hot">en Madrid.</span>
+                </h2>
+                <p className="mt-5 max-w-[62ch] text-[17px] leading-[1.6]">
+                  Lo último sobre cultura, ocio y ciudad
+                  {newsBySource.length > 3
+                    ? ` de ${newsBySource.length} medios`
+                    : newsBySource.length > 0
+                      ? `, de ${newsBySource.map(([, entry]) => entry.label).join(', ').replace(/, ([^,]*)$/, ' y $1')}`
+                      : ''}
+                  . Solo noticias de las últimas tres semanas; cada una enlaza a su medio.
                 </p>
               </div>
-            ) : null}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {news.map((item) => (
-                <NewsCard key={item.id} news={item} variant="featured" />
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </main>
 
-      <footer className="mt-4 border-t border-border/70 bg-card/55">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 py-6 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-6">
-          <p>
-            <span className="font-display font-bold italic text-foreground">madplan<span className="not-italic text-primary">.</span></span>{' '}
-            — hecho en Madrid, para no perderse Madrid.
-          </p>
-          <p className="inline-flex items-center gap-1.5">
-            <CalendarDays className="h-4 w-4" />
-            {updatedLabel ? `Agenda actualizada ${updatedLabel}` : 'La agenda se refresca cada mañana'} · {facets.sources.length} fuentes
-          </p>
-        </div>
-      </footer>
+              {newsBySource.length > 1 ? (
+                <div className={`${PAD} scrollbar-none overflow-x-auto border-b-[3px] border-foreground py-4`}>
+                  <div className="segmented" role="group" aria-label="Medio">
+                    <button type="button" onClick={() => setNewsSource(null)} aria-pressed={newsSource === null}>
+                      Todos <span className="tabular opacity-70">{news.length}</span>
+                    </button>
+                    {newsBySource.map(([key, entry]) => (
+                      <button key={key} type="button" onClick={() => setNewsSource(key)} aria-pressed={newsSource === key}>
+                        {entry.label} <span className="tabular opacity-70">{entry.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className={`${PAD} pt-7`}>
+                {loading ? loadingBlock : null}
+                {!loading && news.length === 0 ? (
+                  <div className="card px-6 py-12 text-center">
+                    <h3 className="display-caps text-[28px]">Sin noticias recientes</h3>
+                    <p className="mx-auto mt-3 max-w-md text-[15px] leading-6 text-muted-foreground">
+                      Las noticias se actualizan cada mañana. Mientras tanto, la agenda sigue al día.
+                    </p>
+                    <button type="button" onClick={() => changeView('list')} className="btn btn-ink mt-6">
+                      Ver los planes
+                    </button>
+                  </div>
+                ) : null}
+
+                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                  {visibleNews.map((item, index) => (
+                    <NewsCard key={item.id} news={item} variant={index === 0 ? 'lead' : 'featured'} />
+                  ))}
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </main>
+
+        {state.view !== 'map' ? (
+          <footer className="border-t-[3px] border-foreground bg-ink text-cream">
+            <div className="flex h-3" aria-hidden="true">
+              <span className="flex-1 bg-rojo" />
+              <span className="flex-1 bg-amarillo" />
+              <span className="flex-1 bg-azul" />
+            </div>
+            <div className={`${PAD} grid gap-8 py-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end`}>
+              <div className="max-w-[54ch]">
+                <BrandLockup className="text-cream" size={40} />
+                <p className="mt-5 text-[15px] leading-[1.6] text-cream/80">
+                  Hecho en Madrid para no perderse Madrid. Juntamos las agendas públicas de {facets.sources.length || 'varias'}{' '}
+                  fuentes, quitamos los duplicados y lo ordenamos cada mañana.
+                </p>
+              </div>
+              <dl className="grid grid-cols-3 border-2 border-cream text-left md:min-w-[420px]">
+                <div className="border-r-2 border-cream px-4 py-3">
+                  <dt className="label-caps text-cream/70">Planes</dt>
+                  <dd className="display-caps tabular mt-1.5 text-[24px]">{stats.total.toLocaleString('es-ES')}</dd>
+                </div>
+                <div className="border-r-2 border-cream px-4 py-3">
+                  <dt className="label-caps text-cream/70">Noticias</dt>
+                  <dd className="display-caps tabular mt-1.5 text-[24px]">{stats.news.toLocaleString('es-ES')}</dd>
+                </div>
+                <div className="px-4 py-3">
+                  <dt className="label-caps text-cream/70">Datos</dt>
+                  <dd className="display-caps mt-1.5 text-[16px] leading-tight">{updatedLabel ?? 'Cada mañana'}</dd>
+                </div>
+              </dl>
+            </div>
+          </footer>
+        ) : null}
+      </div>
 
       <QuizModal
         open={quizOpen}
@@ -494,6 +559,6 @@ export function Dashboard() {
           openEvent(event);
         }}
       />
-    </>
+    </div>
   );
 }

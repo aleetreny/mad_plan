@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
+from datetime import date
 import unicodedata
 from collections import Counter
 from pathlib import Path
@@ -40,6 +42,7 @@ VENUE_ADDRESS = "Paseo de Recoletos, 23, 28004 Madrid"
 REQUEST_TIMEOUT = 30
 DISCOVERY_PATH_PREFIX = "/arte-y-cultura/exposiciones/sala-recoletos/"
 DISCOVERY_LINK_TOKEN = "descubre la exposicion"
+MONTHS = "ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC".split()
 DATE_RANGE_RE = re.compile(r"(\d{1,2}\.[A-Z]{3}\.\d{4}).*?(\d{1,2}\.[A-Z]{3}\.\d{4})")
 DETAIL_SKIP_TOKENS = {
     "inicio >",
@@ -112,7 +115,7 @@ def _request_html(session: requests.Session, url: str) -> BeautifulSoup:
     response = session.get(url, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
     if not response.encoding or response.encoding.lower() == "iso-8859-1":
-        response.encoding = response.apparent_encoding or "utf-8"
+        return BeautifulSoup(response.content, "html.parser", from_encoding="utf-8")
     return BeautifulSoup(response.text, "html.parser")
 
 
@@ -141,7 +144,14 @@ def _extract_card_dates(row_text: str) -> tuple[str | None, str | None]:
     match = DATE_RANGE_RE.search(row_text)
     if not match:
         return None, None
-    return match.group(1), match.group(2)
+    dates = []
+    for token in match.groups():
+        day, month, year = token.split(".")
+        try:
+            dates.append(date(int(year), MONTHS.index(month) + 1, int(day)).isoformat())
+        except ValueError:
+            return None, None
+    return dates[0], dates[1]
 
 
 def _extract_discovery_cards(session: requests.Session) -> list[dict[str, Any]]:
@@ -166,9 +176,6 @@ def _extract_discovery_cards(session: requests.Session) -> list[dict[str, Any]]:
             class_=lambda value: value and "et_pb_row" in str(value).split(),
         )
         row_text = _clean_text(row.get_text(" ", strip=True)) if row else ""
-        if "COMPRAR ENTRADA" not in row_text:
-            continue
-
         start_hint, end_hint = _extract_card_dates(row_text)
         cards_by_url[absolute] = {
             "url": absolute,
@@ -326,6 +333,12 @@ def _build_record(session: requests.Session, card: dict[str, Any]) -> dict[str, 
         "schema_offer_price": _clean_text((payload.get("offers") or {}).get("price")),
     }
 
+    # The visible agenda supplies the exhibition period; detail schema may emit
+    # an epoch placeholder even for active exhibitions.
+    start = card.get("fecha_inicio_hint") or _normalize_iso_datetime(payload.get("startDate"))
+    end = card.get("fecha_fin_hint") or _normalize_iso_datetime(payload.get("endDate"))
+    if not start or start.startswith("1970-") or not end:
+        return None
     return {
         "id": urlparse(card["url"]).path.rstrip("/").split("/")[-1],
         "titulo": title,
@@ -338,8 +351,8 @@ def _build_record(session: requests.Session, card: dict[str, Any]) -> dict[str, 
         "direccion": address,
         "latitud": None,
         "longitud": None,
-        "fecha_inicio": _normalize_iso_datetime(payload.get("startDate")),
-        "fecha_fin": _normalize_iso_datetime(payload.get("endDate")),
+        "fecha_inicio": start,
+        "fecha_fin": end,
         "fechas_disponibles": [],
         "categorias": _build_categories(title, description),
         "etiquetas": ["Sala Recoletos"],
@@ -374,6 +387,8 @@ def scrape_fundacion_mapfre() -> list[dict[str, Any]]:
 
     records: list[dict[str, Any]] = []
     for index, card in enumerate(cards, start=1):
+        if index > 1:
+            time.sleep(0.5)
         try:
             log.info(
                 "Fetching Fundacion MAPFRE detail %d/%d: %s",
@@ -390,6 +405,8 @@ def scrape_fundacion_mapfre() -> list[dict[str, Any]]:
 
     _drop_shared_purchase_urls(records)
     normalized = normalize_plan_records(records, source=SOURCE_NAME)
+    if not normalized:
+        raise RuntimeError("MAPFRE discovery returned no current exhibitions")
     OUTPUT_FILE.write_text(
         json.dumps(normalized, indent=2, ensure_ascii=False), encoding="utf-8"
     )

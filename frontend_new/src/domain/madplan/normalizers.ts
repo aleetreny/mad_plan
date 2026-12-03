@@ -2,6 +2,7 @@ import {
   formatEventSchedule,
   formatLocationLabel,
   formatRelativeDay,
+  formatTime,
   getEndOfToday,
   getSearchBlob,
   getStartOfToday,
@@ -93,6 +94,7 @@ export function normalizeEvent(event: RawMadPlanEvent, now = new Date()): MadPla
     primaryDate,
     endDate: dates.end,
     isOngoing: dates.isOngoing,
+    startTime: dates.isOngoing ? null : formatTime(dates.timeSource) || null,
     scheduleLabel: formatEventSchedule(event, dates, now),
     relativeLabel: dates.isOngoing
       ? 'En curso'

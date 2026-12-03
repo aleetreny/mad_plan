@@ -550,17 +550,12 @@ def _extract_detail_fields(
         end_value = end_date.date().isoformat() if end_date else None
 
     location_lines = _extract_location_lines(metadata_lines, time_line)
-    room_lines = [
-        line
-        for line in location_lines
-        if _normalize_text(line) not in GENERIC_LOCATION_LINES
+    rooms = [
+        line for line in location_lines
+        if re.fullmatch(r"(?:cine|auditorio|sala(?: [\wÁÉÍÓÚáéíóúñÑ-]+){0,4}|patio|terraza|biblioteca)",
+                        line, flags=re.IGNORECASE)
     ]
-    if room_lines:
-        location = " - ".join(room_lines + ["Fundacion Casa de Mexico en Espana"])
-    elif location_lines:
-        location = " - ".join(location_lines)
-    else:
-        location = "Fundacion Casa de Mexico en Espana"
+    location = " · ".join(["Fundación Casa de México en España", *rooms])
 
     body_text = _clean_text(" ".join(body_lines)) or fallback_description or title
     description = meta_description or fallback_description or body_text or title

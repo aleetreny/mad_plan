@@ -11,13 +11,16 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from zoneinfo import ZoneInfo
 
 import requests
+from bs4 import BeautifulSoup
 
 try:
     from .normalization import normalize_plan_records
@@ -48,7 +51,7 @@ HEADERS = {
     "Accept-Language": "es-ES,es;q=0.9",
     "X-API-Key": API_KEY,
 }
-WEB_BASE = "https://web.rockthesport.com"
+WEB_BASE = "https://www.rockthesport.com/es/evento"
 
 # ── sport → category mapping ────────────────────────────────────────────
 SPORT_CATEGORIES: dict[str, list[str]] = {
@@ -89,6 +92,7 @@ NON_PLAN_TITLE_HINTS = (
     "jueza ",
     "árbitro",
     "arbitro",
+    "licencias ",
 )
 
 
@@ -121,8 +125,22 @@ def _request_json(
     return response.json()
 
 
-def _build_event_url(event_id: int | str) -> str:
-    return f"{WEB_BASE}/event/{event_id}"
+def _build_event_url(alias: str) -> str:
+    return f"{WEB_BASE}/{quote(alias, safe='')}"
+
+
+def _combine_date_time(value: Any, clock: Any) -> str | None:
+    parsed = _parse_iso(value)
+    if not parsed or not clock:
+        return parsed
+    try:
+        return datetime.combine(
+            datetime.fromisoformat(parsed).date(),
+            datetime.strptime(str(clock), "%H:%M:%S").time(),
+            MADRID_TZ,
+        ).isoformat()
+    except ValueError:
+        return parsed
 
 
 def _sport_categories(sport_raw: str | None) -> list[str]:
@@ -144,12 +162,12 @@ def _build_location(detail: dict[str, Any]) -> tuple[str | None, str | None]:
 
     if place:
         parts_name.append(place)
-    if city and city.casefold() != (place or "").casefold():
+    if city and city.casefold() not in place.casefold():
         parts_name.append(city)
 
     if address:
         parts_address.append(address)
-    if city:
+    if city and city.casefold() not in address.casefold():
         parts_address.append(city)
     if province and province.casefold() != (city or "").casefold():
         parts_address.append(province)
@@ -165,7 +183,7 @@ def _parse_iso(raw: Any) -> str | None:
         return None
     try:
         dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
-        return dt.astimezone(MADRID_TZ).isoformat()
+        return (dt.astimezone(MADRID_TZ) if dt.tzinfo else dt.replace(tzinfo=MADRID_TZ)).isoformat()
     except ValueError:
         return text
 
@@ -228,6 +246,24 @@ def _is_non_consumer_event(
         if value
     ).casefold()
     return "curso de juez" in combined or "formacion de jueces" in combined or "formación de jueces" in combined
+
+
+def _visible_price(session: requests.Session, url: str) -> float | None:
+    try:
+        response = session.get(url, headers={"Accept": "text/html"}, timeout=(5, 8))
+        response.raise_for_status()
+    except requests.RequestException as error:
+        log.warning("RockTheSport prices unavailable at %s: %s", url, error)
+        return None
+    soup = BeautifulSoup(response.content, "html.parser")
+    prices = []
+    for node in soup.select(".well-custom-tarifas .tarifa"):
+        label = node.get_text("", strip=True)
+        if re.fullmatch(r"gratuit[ao]|gratis", label, re.I):
+            prices.append(0.0)
+        elif match := re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*€", label):
+            prices.append(float(match[1].replace(",", ".")))
+    return min(prices) if prices else None
 
 
 def _clean_purchase_url(raw_url: Any) -> str | None:
@@ -311,24 +347,35 @@ def _extract_record(
     if _is_non_consumer_event(title, venue, address, detail):
         return None
 
-    start_iso = _parse_iso(
+    start_iso = _combine_date_time(
         detail.get("eventStartDate")
         or detail.get("startedDateIso")
-        or summary.get("startedDateIso")
+        or summary.get("startedDateIso"),
+        detail.get("eventStartTime"),
     )
-    end_iso = _parse_iso(
+    end_iso = _combine_date_time(
         detail.get("eventEndDate")
         or detail.get("finishedDateIso")
-        or summary.get("finishedDateIso")
+        or summary.get("finishedDateIso"),
+        detail.get("eventEndTime"),
     )
-    registration_start = _parse_iso(detail.get("registrationStartDate"))
-    registration_end = _parse_iso(detail.get("registrationEndDate"))
+    registration_start = _combine_date_time(detail.get("registrationStartDate"), detail.get("registrationStartTime"))
+    registration_end = _combine_date_time(detail.get("registrationEndDate"), detail.get("registrationEndTime"))
     raw_registration_url = _clean_text(detail.get("registrationUrl")) or None
     purchase_url = _clean_purchase_url(raw_registration_url)
 
     price = _extract_price(detail)
     image = _extract_image(detail, summary)
-    event_url = _build_event_url(event_id)
+    alias = _clean_text(detail.get("alias") or summary.get("slug"))
+    if not alias:
+        return None
+    event_url = _build_event_url(alias)
+    if raw_registration_url == "inscripcion" and detail.get("feeUrl") == "selecciona-tarifa" and registration_end:
+        try:
+            if datetime.fromisoformat(registration_end) >= datetime.now(MADRID_TZ):
+                purchase_url = f"{event_url}/inscripcion/selecciona-tarifa"
+        except ValueError:
+            pass
 
     # Build tags from sport + modality + distance info
     tags: list[str] = []
@@ -411,6 +458,11 @@ def scrape_rockthesport() -> list[dict[str, Any]]:
             continue
         record = _extract_record(summary, detail)
         if record:
+            if record.get("precio") is None:
+                time.sleep(0.5)
+                price = _visible_price(session, record["url"])
+                if price is not None:
+                    record.update(precio=price, moneda="EUR")
             records.append(record)
 
     normalized = normalize_plan_records(records, source=SOURCE_NAME)
