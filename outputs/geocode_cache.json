@@ -7433,5 +7433,35 @@
     "lat": null,
     "lon": null,
     "query": "📍 Paseo de Recoletos, entre Cibeles y Colón · C. de Santa Engracia, 72 (Chamberí)"
+  },
+  "círculo de bellas artes c. alcalá, 42, madrid, españa": {
+    "lat": 40.418207,
+    "lon": -3.696514,
+    "query": "Círculo de Bellas Artes C. Alcalá, 42"
+  },
+  "espacio dedicado a frozen combina varias propuestas, madrid, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "espacio dedicado a Frozen combina varias propuestas"
+  },
+  "sala galileo galilei, madrid, españa": {
+    "lat": 40.43846,
+    "lon": -3.709839,
+    "query": "Sala Galileo Galilei"
+  },
+  "montalbán, 1, 28014, madrid, españa": {
+    "lat": 40.418046,
+    "lon": -3.68971,
+    "query": "Montalbán, 1, 28014"
+  },
+  "metro de madrid — tren mágico estaciones: el casar y almendrales (recorrido itinerante), españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Metro de Madrid — Tren Mágico Estaciones: El Casar y Almendrales (recorrido itinerante)"
+  },
+  "hotel único madrid, member of small luxury hotels, españa": {
+    "lat": null,
+    "lon": null,
+    "query": "Hotel Único Madrid, member of Small Luxury Hotels"
   }
 }

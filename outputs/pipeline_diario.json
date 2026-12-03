@@ -5,16 +5,16 @@
     "schedule": "15 4 * * * UTC",
     "fever_mode": "full"
   },
-  "started_at": "2026-12-01T22:36:09Z",
-  "finished_at": "2026-12-01T22:47:24Z",
-  "duration_seconds": 675.3,
+  "started_at": "2026-12-03T03:44:44Z",
+  "finished_at": "2026-12-03T03:54:31Z",
+  "duration_seconds": 587.1,
   "sources": [
     {
       "name": "biblioteca_nacional",
       "kind": "plan",
       "status": "failed",
       "count": 1,
-      "duration_seconds": 0.4,
+      "duration_seconds": 0.3,
       "error": "exit 1:     response.raise_for_status()\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/requests/models.py\", line 1028, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://www.bne.es/es/agenda",
       "stale": true,
       "stale_since": "2026-07-29T06:44:11Z"
@@ -23,8 +23,8 @@
       "name": "casa_mexico",
       "kind": "plan",
       "status": "ok",
-      "count": 27,
-      "duration_seconds": 68.6,
+      "count": 31,
+      "duration_seconds": 75.1,
       "error": null,
       "stale": false
     },
@@ -32,8 +32,8 @@
       "name": "circulo_bellas_artes",
       "kind": "plan",
       "status": "ok",
-      "count": 26,
-      "duration_seconds": 9.2,
+      "count": 27,
+      "duration_seconds": 10.1,
       "error": null,
       "stale": false
     },
@@ -41,8 +41,8 @@
       "name": "datos_madrid",
       "kind": "plan",
       "status": "ok",
-      "count": 1371,
-      "duration_seconds": 7.4,
+      "count": 1470,
+      "duration_seconds": 6.7,
       "error": null,
       "stale": false
     },
@@ -50,8 +50,8 @@
       "name": "esmadrid",
       "kind": "plan",
       "status": "ok",
-      "count": 121,
-      "duration_seconds": 103.7,
+      "count": 119,
+      "duration_seconds": 96.3,
       "error": null,
       "stale": false
     },
@@ -69,8 +69,8 @@
       "name": "eventbrite",
       "kind": "plan",
       "status": "ok",
-      "count": 477,
-      "duration_seconds": 183.6,
+      "count": 487,
+      "duration_seconds": 168.9,
       "error": null,
       "stale": false
     },
@@ -79,7 +79,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 433,
-      "duration_seconds": 1.2,
+      "duration_seconds": 0.5,
       "error": null,
       "stale": false
     },
@@ -88,7 +88,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 2,
-      "duration_seconds": 6.8,
+      "duration_seconds": 3.7,
       "error": null,
       "stale": false
     },
@@ -97,7 +97,7 @@
       "kind": "plan",
       "status": "failed",
       "count": 1,
-      "duration_seconds": 1.6,
+      "duration_seconds": 1.4,
       "error": "scraper finished but produced no records",
       "stale": true,
       "stale_since": "2026-08-20T04:51:18Z"
@@ -106,8 +106,8 @@
       "name": "gacetin_madrid",
       "kind": "news",
       "status": "ok",
-      "count": 69,
-      "duration_seconds": 4.9,
+      "count": 71,
+      "duration_seconds": 8.8,
       "error": null,
       "stale": false
     },
@@ -116,7 +116,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 38,
-      "duration_seconds": 13.1,
+      "duration_seconds": 13.5,
       "error": null,
       "stale": false
     },
@@ -124,8 +124,8 @@
       "name": "madrid_secreto",
       "kind": "plan",
       "status": "ok",
-      "count": 386,
-      "duration_seconds": 486.0,
+      "count": 392,
+      "duration_seconds": 499.1,
       "error": null,
       "stale": false
     },
@@ -133,8 +133,8 @@
       "name": "matadero",
       "kind": "plan",
       "status": "ok",
-      "count": 152,
-      "duration_seconds": 22.2,
+      "count": 154,
+      "duration_seconds": 14.7,
       "error": null,
       "stale": false
     },
@@ -153,7 +153,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 28,
-      "duration_seconds": 52.7,
+      "duration_seconds": 47.1,
       "error": null,
       "stale": false
     },
@@ -161,8 +161,8 @@
       "name": "rockthesport",
       "kind": "plan",
       "status": "ok",
-      "count": 48,
-      "duration_seconds": 12.9,
+      "count": 50,
+      "duration_seconds": 13.1,
       "error": null,
       "stale": false
     },
@@ -171,7 +171,7 @@
       "kind": "plan",
       "status": "ok",
       "count": 31,
-      "duration_seconds": 49.0,
+      "duration_seconds": 56.6,
       "error": null,
       "stale": false
     },
@@ -190,7 +190,7 @@
       "kind": "plan",
       "status": "failed",
       "count": 27,
-      "duration_seconds": 0.5,
+      "duration_seconds": 0.4,
       "error": "exit 1:     response.raise_for_status()\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/requests/models.py\", line 1028, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://www.ticketmaster.es/discover/madrid?language=es-es&page=0",
       "stale": true,
       "stale_since": "2026-07-14T07:41:20Z"
@@ -200,7 +200,7 @@
       "kind": "news",
       "status": "ok",
       "count": 60,
-      "duration_seconds": 4.1,
+      "duration_seconds": 4.3,
       "error": null,
       "stale": false
     },
@@ -218,13 +218,13 @@
     "planes": {
       "output": "outputs/eventos_madrid_all.json",
       "web_output": "outputs/eventos_web.json",
-      "count": 3288,
-      "web_count": 2906,
+      "count": 3404,
+      "web_count": 2992,
       "validation": {
         "valid": false,
-        "total": 3288,
-        "with_price": 1860,
-        "with_location": 3256,
+        "total": 3404,
+        "with_price": 1960,
+        "with_location": 3372,
         "by_source": {
           "ticketmaster": 16,
           "fever": 432,
@@ -232,27 +232,27 @@
           "teatros_canal": 62,
           "meetup": 327,
           "espacio_fundacion_telefonica": 10,
-          "datos_madrid": 1251,
-          "esmadrid": 118,
-          "matadero": 150,
-          "madrid_secreto": 250,
-          "eventbrite": 470,
-          "circulo_bellas_artes": 26,
-          "casa_mexico": 27,
+          "datos_madrid": 1349,
+          "matadero": 152,
+          "eventbrite": 479,
+          "circulo_bellas_artes": 27,
+          "esmadrid": 116,
+          "madrid_secreto": 252,
           "museo_reina_sofia": 28,
+          "casa_mexico": 31,
           "sala_el_sol": 25,
           "ifema_madrid": 38,
-          "rockthesport": 48,
+          "rockthesport": 50,
           "wegow": 6,
           "fundacion_canal": 2,
           "biblioteca_nacional": 1
         },
         "by_mode": {
-          "multiple": 487,
-          "puntual_con_hora": 1485,
-          "rango": 703,
-          "puntual": 513,
-          "sin_fecha": 100
+          "multiple": 503,
+          "puntual_con_hora": 1562,
+          "rango": 713,
+          "puntual": 524,
+          "sin_fecha": 102
         },
         "errors": [
           "Plan fuera de ventana producto en plan:ticketmaster:698b43758ada2300016f6541",
@@ -311,17 +311,17 @@
     "noticias": {
       "output": "outputs/noticias_madrid_all.json",
       "web_output": "outputs/noticias_web.json",
-      "count": 106,
-      "web_count": 106,
+      "count": 108,
+      "web_count": 108,
       "validation": {
         "valid": true,
-        "total": 106,
+        "total": 108,
         "by_source": {
-          "gacetin_madrid": 69,
+          "gacetin_madrid": 71,
           "timeout": 37
         },
         "by_category": {
-          "Cultura y Ocio": 69,
+          "Cultura y Ocio": 71,
           "Tiendas": 10,
           "Qué hacer": 15,
           "Locales de noche": 1,
