@@ -1,9 +1,8 @@
 name: Actualizar datos MadPlan
 
-# Presupuesto (GitHub Pro, repo privado): 3.000 min/mes de Actions.
+# Repo público: los runners estándar de Actions no gastan minutos del plan.
 # Cada ejecución reserva hasta 45 min de scraping y 15 min de Pages.
-# Techo de ambos jobs: 60 x 31 = 1.860 min/mes (62% del presupuesto).
-# En la práctica una ejecución normal tarda 12-20 min.
+# En la práctica una ejecución normal tarda 10-20 min.
 on:
   schedule:
     # Cron en UTC: 04:15 UTC = 06:15 Madrid (verano). Minuto impar para

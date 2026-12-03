@@ -31,8 +31,8 @@ tools/*.py  (26 scrapers) ──► outputs/eventos_<fuente>.json   (por fuente)
   registros publicados que seguirían vigentes. El run nocturno exige además
   una fuente actualizada en cada feed.
 - **Feeds web**: `eventos_web.json` y `noticias_web.json` van minificados, solo con
-  planes vigentes, textos acotados y sin imágenes placeholder (~4 MB frente a los
-  ~17 MB del feed completo).
+  planes vigentes, textos acotados y sin imágenes placeholder (unos 5 MB, 1 MB
+  comprimido, frente a los ~14 MB del feed completo).
 - **Imágenes**: si la fuente trae foto real, se usa; si no, la web genera una
   portada plana por categoría (bloque de un primario, un cuadrado de otro color con
   sombra dura y la palabra en Archivo), con fallback automático si una imagen remota
@@ -121,19 +121,18 @@ de deploy, porque los commits del bot no disparan otros workflows). El build
 usa `base: './'`, por lo que funciona igual en `usuario.github.io/mad_plan/`
 que en local.
 
-Nota: en un repo privado la web publicada es accesible para cualquiera con la
-URL (la restricción de acceso a Pages solo existe en el plan Enterprise). Si
-algún día quieres dominio propio o protegerla con contraseña, entonces sí:
-Netlify/Vercel (gratis para proyectos personales) o Cloudflare Pages.
+El repo es público, así que el código, los feeds y la web también lo son. Si
+algún día hace falta dominio propio o protegerla con contraseña, Netlify, Vercel
+o Cloudflare Pages lo permiten en su plan gratuito.
 
 ## Actualización automática (GitHub Actions)
 
 [El workflow nocturno](.github/workflows/nightly_scrape.yml) está programado a
 las **04:15 UTC** y admite lanzamiento manual en Actions. La extracción tiene
 un límite de 25 min dentro de un job de 45 min. Pages tiene otros 15 min.
-El techo combinado para 31 ejecuciones es **1.860 min**, incluidos ambos jobs.
-Los cinco runs anteriores a esta auditoría tardaron entre 12 min 24 s y 22 min
-4 s, con despliegue incluido.
+Como el repo es público, los runners estándar de Actions no gastan minutos del
+plan. El primer run con el workflow actual (03/12/2026, lanzado a mano) tardó
+9 min 23 s en el scraping y 1 min 10 s en el despliegue.
 
 Actions guarda exclusivamente los snapshots intermedios y su historial de
 salud en caché. La migración lee la caché anterior y recupera el feed web

@@ -2,6 +2,28 @@
 
 Última revisión de datos: 2026-12-03.
 
+## Primer run del workflow nuevo (2026-12-03)
+
+El [run 47174541693](https://github.com/aleetreny/mad_plan/actions/runs/47174541693),
+lanzado a mano tras publicar el rediseño, la auditoría y las noticias nuevas,
+terminó bien en 9 min 23 s de scraping y 1 min 10 s de despliegue. Publicó
+**3.227 planes** (antes 2.992) y **230 noticias de 6 medios** (antes 108 de 2),
+sin errores de publicación.
+
+- 22 de 26 fuentes salieron `ok`. Fever se refrescó de verdad por primera vez
+  en un mes: 458 planes vigentes en 464 s, frente al falso éxito de 1 s con 433.
+- Las cuatro fuentes de noticias nuevas respondieron desde Actions: Telemadrid
+  44, Revista Godot 24, Somos Madrid 21 y Madrid Secreto 14. Time Out dio 51 a
+  través de Jina y Gacetín Madrid 76.
+- El estado del run es `degraded` por las fuentes que bloquean IPs de
+  datacenter, que publican su último dato bueno: Ticketmaster (0 vigentes),
+  Eventbrite (487 del respaldo; esta noche falló, como en 19 de las 29
+  anteriores) y Biblioteca Nacional (1 del respaldo). Meetup salió `partial`
+  con 205.
+- El despliegue lanzado por el push falló porque `deploy-pages` no encontró el
+  artefacto recién subido; al reintentarlo encontró tres con el mismo nombre.
+  El job de Pages del run nocturno publicó la misma versión sin problemas.
+
 ## Noticias: fuentes nuevas (2026-12-03)
 
 Se conectan cuatro fuentes de noticias de cultura, ocio y vida en la ciudad.
@@ -87,7 +109,7 @@ con un único evento y cero noticias dejó ambos feeds previos idénticos.
 Las correcciones de hora, lugar y tarifa se verificaron también con las
 fichas y scrapers individuales. El run integral se ejecutó en macOS; el historial de GitHub
 Actions es la evidencia disponible del comportamiento desde datacenter.
-El siguiente run del workflow modificado queda pendiente de ejecución. El
+El primer run del workflow modificado está resumido al principio. El
 GET de las imágenes de muestra devolvió contenido de imagen salvo en Wegow
 y Fundación Canal, donde respondió 403. El feed conserva esas URLs de portada
 y la web puede usar su cubierta de reserva si fallan en el navegador.
@@ -167,7 +189,8 @@ y la web puede usar su cubierta de reserva si fallan en el navegador.
   cuestionario; mapa con panel lateral y ranking de sitios; barra inferior en móvil;
   tema Auto/Día/Noche (Noche invierte el cartel). Mapa en OpenStreetMap.
 - **Automatización**: workflow diario de GitHub Actions (04:15 UTC) con tope de
-  45 min de scraping y 15 min de Pages, hasta 1.860 min/mes con ambos jobs.
+  45 min de scraping y 15 min de Pages; al ser un repo público, los runners
+  estándar no gastan minutos del plan.
   Commitea `eventos_web.json`, `noticias_web.json`,
   `pipeline_diario.json` y `geocode_cache.json`; los outputs por fuente se
   conservan entre ejecuciones con `actions/cache`.
