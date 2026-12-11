@@ -63,8 +63,8 @@ export function Navbar({ view, onViewChange, agendaCount, onOpenAgenda }: Navbar
         >
           Saltar al contenido
         </a>
-        <div className="flex h-16 items-stretch justify-between gap-4 border-b-[3px] border-foreground px-4 sm:px-6 md:h-[72px] lg:px-8">
-          <div className="flex items-stretch gap-8">
+        <div className="flex h-16 items-stretch justify-between gap-3 border-b-[3px] border-foreground px-4 sm:px-5 md:h-[72px] lg:gap-4 lg:px-8">
+          <div className="flex min-w-0 items-stretch gap-5 lg:gap-8">
             <button
               type="button"
               onClick={() => onViewChange('list')}
@@ -75,7 +75,7 @@ export function Navbar({ view, onViewChange, agendaCount, onOpenAgenda }: Navbar
               <BrandLockup />
             </button>
 
-            <nav aria-label="Secciones" className="hidden items-stretch gap-7 md:flex">
+            <nav aria-label="Secciones" className="hidden items-stretch gap-5 md:flex lg:gap-7">
               {VIEW_TABS.map(({ key, label }) => (
                 <button
                   key={key}
@@ -95,7 +95,7 @@ export function Navbar({ view, onViewChange, agendaCount, onOpenAgenda }: Navbar
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex flex-shrink-0 items-center gap-2 lg:gap-3">
             <div className="hidden md:block">
               <ThemeSwitch />
             </div>
@@ -106,7 +106,7 @@ export function Navbar({ view, onViewChange, agendaCount, onOpenAgenda }: Navbar
               type="button"
               onClick={onOpenAgenda}
               data-testid="open-agenda"
-              className="btn btn-ink relative hidden !min-h-[40px] !px-4 md:inline-flex"
+              className="btn btn-ink relative hidden !min-h-[40px] !px-3.5 md:inline-flex lg:!px-4"
             >
               <Bookmark className="h-4 w-4" />
               Mi agenda

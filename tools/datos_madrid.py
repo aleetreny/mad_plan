@@ -9,12 +9,11 @@ Output: eventos_datos_madrid.json
 
 import json
 import logging
-import re
 import os
-from pathlib import Path
-from datetime import datetime, timedelta
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta
+from pathlib import Path
 
 import requests
 
@@ -46,33 +45,62 @@ HEADERS = {
 }
 
 
+def _normalize_madrid_url(url: str | None) -> str | None:
+    """Normalize municipal links to HTTPS (www.madrid.es serves HSTS)."""
+    if not url:
+        return None
+    cleaned = str(url).strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("http://www.madrid.es/") or cleaned.startswith("http://madrid.es/") or cleaned.startswith("http://datos.madrid.es/"):
+        cleaned = "https://" + cleaned[len("http://"):]
+    return cleaned
+
+
+def _format_district(district_id: str) -> str:
+    if "/" not in district_id:
+        return ""
+    raw = district_id.rstrip("/").rsplit("/", 1)[-1]
+    if not raw:
+        return ""
+    readable = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", raw)
+    return re.sub(r"\b(De|Del|La|Las|Los|El|Y)\b", lambda m: m.group(0).lower(), readable)
+
+
 def _parse_price(item: dict) -> tuple[float | None, str | None]:
-    """Try to extract a numeric price from the free-text 'price' field."""
+    """Try to extract a numeric price from the free-text 'price' field and 'free' flag."""
     raw = item.get("price")
     if raw in (None, ""):
         raw = item.get("economy-free")
-    if raw in (None, ""):
-        # Check 'gratuito' flag
-        if item.get("free") == 1 or "gratis" in str(item.get("title", "")).lower():
-            return 0.0, "EUR"
-        return None, None
 
-    raw = str(raw).strip().lower()
-    if "gratis" in raw or "gratuito" in raw or "free" in raw or raw == "0":
+    raw_text = str(raw).strip().lower() if raw not in (None, "") else ""
+
+    # Explicit numeric price takes precedence when present (e.g. "15,75 euros - 21 euros").
+    if raw_text:
+        match = re.search(r"(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b)", raw_text)
+        if not match:
+            match = re.fullmatch(r"(\d+(?:[.,]\d{1,2})?)", raw_text)
+        if match:
+            price_str = match.group(1).replace(",", ".")
+            try:
+                return float(price_str), "EUR"
+            except ValueError:
+                pass
+
+        if any(
+            token in raw_text
+            for token in ("gratis", "gratuit", "free", "entrada libre", "acceso libre", "sin coste")
+        ) or raw_text == "0":
+            return 0.0, "EUR"
+
+    # Municipal boolean flag (`free: 1`) must still apply when `price` only has
+    # non-monetary notes like "Hasta completar aforo".
+    if item.get("free") in (1, "1", True) or "gratis" in str(item.get("title", "")).lower():
         return 0.0, "EUR"
 
-    # Try to extract a number
-    match = re.search(r"(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b)", raw)
-    if not match:
-        match = re.fullmatch(r"(\d+(?:[.,]\d{1,2})?)", raw)
-    if match:
-        price_str = match.group(1).replace(",", ".")
-        try:
-            return float(price_str), "EUR"
-        except ValueError:
-            pass
-
-    return None, "EUR"
+    if raw_text:
+        return None, "EUR"
+    return None, None
 
 
 def _classify_category(item: dict) -> list[str]:
@@ -270,10 +298,12 @@ def scrape_datos_madrid() -> list[dict]:
         area = address_obj.get("area", {})
         street = area.get("street-address", "")
         district_id = address_obj.get("district", {}).get("@id", "")
-        district = district_id.rstrip("/").rsplit("/", 1)[-1] if "/" in district_id else ""
+        district = _format_district(district_id)
 
         addr_parts = [p for p in [street, district] if p]
         venue = item.get("event-location", "")
+        event_url = _normalize_madrid_url(item.get("link"))
+        reference_url = _normalize_madrid_url((item.get("references") or {}).get("@id"))
 
         event = {
             "id": str(item.get("id", item.get("@id", ""))),
@@ -281,20 +311,20 @@ def scrape_datos_madrid() -> list[dict]:
             "precio": price,
             "moneda": currency,
             "lugar": venue,
-            "direccion": ", ".join(addr_parts) if addr_parts else "Madrid",
+            "direccion": ", ".join(addr_parts) if addr_parts else None,
             "latitud": loc.get("latitude"),
             "longitud": loc.get("longitude"),
             "fecha_inicio": item.get("dtstart"),
             "fecha_fin": item.get("dtend"),
             "fechas_disponibles": _build_available_datetimes(item),
             "categorias": _classify_category(item),
-            "url": item.get("link"),
+            "url": event_url or reference_url,
             "imagen": None,
             "descripcion": (item.get("description") or "")[:500],
             "fuente": "datos_madrid",
         }
         if IMAGE_ENRICHMENT_ENABLED:
-            event["referencia_url"] = (item.get("references") or {}).get("@id")
+            event["referencia_url"] = reference_url
         events.append(event)
 
     if IMAGE_ENRICHMENT_ENABLED:

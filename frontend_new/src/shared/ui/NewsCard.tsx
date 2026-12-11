@@ -18,15 +18,12 @@ function Meta({ news }: { news: MadPlanNews }) {
 }
 
 export function NewsCard({ news, variant = 'compact' }: NewsCardProps) {
+  const href = news.url || undefined;
   if (variant === 'lead' || variant === 'featured') {
     const lead = variant === 'lead';
-    return (
-      <a
-        href={news.url || '#'}
-        target="_blank"
-        rel="noreferrer"
-        className={cn('card lift group flex overflow-hidden', lead ? 'flex-col md:col-span-2 md:flex-row' : 'flex-col')}
-      >
+    const cardClass = cn('card lift group flex overflow-hidden', lead ? 'flex-col md:col-span-2 md:flex-row' : 'flex-col');
+    const content = (
+      <>
         <div
           className={cn(
             'relative overflow-hidden border-foreground bg-muted',
@@ -35,11 +32,11 @@ export function NewsCard({ news, variant = 'compact' }: NewsCardProps) {
         >
           <CategoryCover src={news.imagen} alt="" category={news.primaryCategory} seed={news.id} className="absolute inset-0" />
         </div>
-        <div className={cn('flex flex-1 flex-col gap-2.5', lead ? 'p-5 md:p-7' : 'p-4')}>
+        <div className={cn('flex min-w-0 flex-1 flex-col gap-2.5', lead ? 'p-5 md:p-7' : 'p-4')}>
           <Meta news={news} />
           <h3
             className={cn(
-              'decoration-2 underline-offset-[4px] group-hover:underline',
+              'break-words decoration-2 underline-offset-[4px] group-hover:underline',
               lead ? 'title-plan line-clamp-5 text-[27px] !leading-[1.1] md:text-[34px]' : 'title-plan line-clamp-3 text-[20px]',
             )}
           >
@@ -50,17 +47,26 @@ export function NewsCard({ news, variant = 'compact' }: NewsCardProps) {
               {news.resumen}
             </p>
           ) : null}
-          <span className="mt-auto inline-flex items-center gap-1.5 pt-2 font-display text-[12.5px] font-extrabold uppercase tracking-[0.12em] [font-stretch:110%]">
-            Leer en {news.sourceLabel}
-            <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
-          </span>
+          {href ? (
+            <span className="mt-auto inline-flex items-center gap-1.5 pt-2 font-display text-[12.5px] font-extrabold uppercase tracking-[0.12em] [font-stretch:110%]">
+              Leer en {news.sourceLabel}
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
+            </span>
+          ) : null}
         </div>
+      </>
+    );
+    return href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={cardClass}>
+        {content}
       </a>
+    ) : (
+      <article className={cardClass}>{content}</article>
     );
   }
 
-  return (
-    <a href={news.url || '#'} target="_blank" rel="noreferrer" className="card lift group flex gap-3 p-3">
+  const compactContent = (
+    <>
       <div className="relative h-[88px] w-[104px] flex-shrink-0 overflow-hidden border-2 border-foreground bg-muted">
         <CategoryCover
           src={news.imagen}
@@ -73,10 +79,17 @@ export function NewsCard({ news, variant = 'compact' }: NewsCardProps) {
       </div>
       <div className="min-w-0 flex-1">
         <Meta news={news} />
-        <h3 className="title-plan mt-1.5 line-clamp-3 text-[16.5px] decoration-2 underline-offset-[3px] group-hover:underline">
+        <h3 className="title-plan mt-1.5 line-clamp-3 break-words text-[16.5px] decoration-2 underline-offset-[3px] group-hover:underline">
           {news.titulo}
         </h3>
       </div>
+    </>
+  );
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="card lift group flex min-w-0 gap-3 p-3">
+      {compactContent}
     </a>
+  ) : (
+    <article className="card lift group flex min-w-0 gap-3 p-3">{compactContent}</article>
   );
 }

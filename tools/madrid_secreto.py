@@ -51,6 +51,8 @@ HEADERS = {
     )
 }
 EXTERNAL_IMAGE_CACHE: dict[str, str | None] = {}
+BLOCKED_IMAGE_HOSTS: dict[str, int] = {}
+HOST_BLOCK_THRESHOLD = 3
 
 # Rendering external pages with Playwright costs 5-10s per URL and the merge
 # step already recovers most of these images from the Fever scraper itself,
@@ -218,6 +220,13 @@ def _get_response(url: str, params: dict | None = None) -> requests.Response:
             response = requests.get(url, params=params, headers=HEADERS, timeout=20)
             response.raise_for_status()
             return response
+        except requests.HTTPError as error:
+            last_error = error
+            status = getattr(error.response, "status_code", None)
+            # Never waste seconds retrying deterministic 4xx blocks (401/403/404).
+            if status is not None and 400 <= status < 500 and status != 429:
+                raise
+            time.sleep(1.0 + attempt)
         except requests.RequestException as error:
             last_error = error
             time.sleep(1.0 + attempt)
@@ -368,10 +377,19 @@ def _extract_structured_image(value) -> str | None:
 
 
 def _extract_fever_page_image(url: str) -> str | None:
+    host = urlparse(url).netloc.lower()
+    if BLOCKED_IMAGE_HOSTS.get(host, 0) >= HOST_BLOCK_THRESHOLD:
+        return None
     try:
         soup = BeautifulSoup(_get_response(url).text, "html.parser")
+    except requests.HTTPError as error:
+        status = getattr(error.response, "status_code", None)
+        if status in (401, 403, 429):
+            BLOCKED_IMAGE_HOSTS[host] = BLOCKED_IMAGE_HOSTS.get(host, 0) + 1
+        return None
     except requests.RequestException:
         return None
+    BLOCKED_IMAGE_HOSTS.pop(host, None)
 
     normalized_url = url.rstrip("/")
     for tag in soup.find_all("script", type="application/ld+json"):
@@ -607,6 +625,13 @@ def _clean_location_candidate(value: str | None) -> str:
         return ""
 
     text = text.replace("[…]", "")
+    text = re.sub(r"\s*[«\"“].*$", "", text)
+    text = re.sub(
+        r"\s+(?:y\s+destaca|destaca|re[úu]ne|reivindican?|ofrece|acoge|acoger[áa]|celebra|est[áa]\s+dedicado|abre|abrir[áa]|presenta|invita|transforma|alberga|cuenta\s+con|se\s+(?:ha\s+convertido|convierte))\b.*$",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
     text = re.sub(r"\s+(?:del|desde el|el)\s+\d{1,2}\s+de\s+[a-záéíóú]+.*$", "", text, flags=re.I)
     text = re.sub(r"\s+y\s+(?:al|a la|a los|a las)\s+.*$", "", text, flags=re.I)
     text = re.sub(r"\s*[-–—]\s*junto.*$", "", text, flags=re.IGNORECASE)

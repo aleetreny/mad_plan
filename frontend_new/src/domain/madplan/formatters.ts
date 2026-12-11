@@ -13,12 +13,34 @@ export function parseMadPlanDate(raw?: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Numeric YYYYMMDD day key in Europe/Madrid (eliminates UTC midnight drift). */
+export function madridDayNumber(date: Date): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const y = Number(parts.find((p) => p.type === 'year')?.value ?? date.getFullYear());
+    const m = Number(parts.find((p) => p.type === 'month')?.value ?? date.getMonth() + 1);
+    const d = Number(parts.find((p) => p.type === 'day')?.value ?? date.getDate());
+    return y * 10000 + m * 100 + d;
+  } catch {
+    return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+  }
+}
+
 export function getStartOfToday(now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
 }
 
 export function getEndOfToday(now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+}
+
+export function getEndOfTomorrow(now = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 23, 59, 59, 999);
 }
 
 /** Madrid's hour, wherever the visitor is: this is a Madrid-native product. */
@@ -84,9 +106,13 @@ export function resolveEventDates(event: RawMadPlanEvent, now = new Date()): Eve
       date: parseMadPlanDate(session.datetime || session.fecha),
       iso: session.datetime || null,
     }))
-    .filter((entry): entry is { date: Date; iso: string | null } =>
-      Boolean(entry.date && entry.date >= todayStart),
-    )
+    .filter((entry): entry is { date: Date; iso: string | null } => {
+      if (!entry.date) return false;
+      if (entry.iso) {
+        return entry.date.getTime() >= now.getTime() - STARTED_EVENT_GRACE_MS;
+      }
+      return entry.date >= todayStart;
+    })
     .sort((a, b) => a.date.getTime() - b.date.getTime());
   const nextSession = futureSessions[0] || null;
 
@@ -147,14 +173,21 @@ export function formatTime(raw?: string | Date | null): string {
   const date = raw instanceof Date ? raw : parseMadPlanDate(raw);
   if (!date) return '';
 
-  const hours = date.getHours();
-  const minutes = date.getMinutes();
-  if (hours === 0 && minutes === 0) return '';
-
-  return new Intl.DateTimeFormat('es-ES', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  try {
+    const formatted = new Intl.DateTimeFormat('es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Europe/Madrid',
+    }).format(date);
+    if (formatted === '00:00' || formatted === '24:00') return '';
+    return formatted;
+  } catch {
+    const hours = date.getHours();
+    const minutes = date.getMinutes();
+    if (hours === 0 && minutes === 0) return '';
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  }
 }
 
 /** Ongoing plans ending further out than this read as "permanent" to users. */
@@ -261,10 +294,14 @@ export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: numbe
 const STARTED_EVENT_GRACE_MS = 3 * 3600000;
 
 function hasRealTime(iso: string): boolean {
-  const match = iso.match(/T(\d{2}):(\d{2}):?(\d{2})?/);
+  const match = iso.match(/T(\d{2}):(\d{2})(?::(\d{2}))?/);
   if (!match) return false;
-  const stamp = `${match[1]}:${match[2]}`;
-  return stamp !== '00:00' && stamp !== '23:59';
+  const hhmm = `${match[1]}:${match[2]}`;
+  const sec = match[3] || '00';
+  if (hhmm === '00:00') return false;
+  // 23:59:59 is the backend's end-of-day sentinel; 23:59:00 can be a real showtime (e.g. Sala El Sol).
+  if (hhmm === '23:59' && sec === '59') return false;
+  return true;
 }
 
 export function isUpcomingEvent(event: RawMadPlanEvent, now = new Date()): boolean {

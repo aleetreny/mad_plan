@@ -203,19 +203,39 @@ def scrape_eventbrite() -> list[dict]:
     session.headers.update(HEADERS)
     seen_ids: set[str] = set()
     events: list[dict] = []
+    last_status: int | None = None
+    consecutive_blocks = 0
 
     for nombre, slug in CATEGORIAS.items():
+        if consecutive_blocks >= 4 and not events:
+            log.warning("Stopping Eventbrite after %d consecutive blocked responses (HTTP %s)", consecutive_blocks, last_status)
+            break
         base_url = f"https://www.eventbrite.es/d/spain--madrid/{slug}--events/?sort_by=date"
         cat_count = 0
 
         for page in range(1, PAGES_PER_CATEGORY + 1):
             url = f"{base_url}&page={page}"
-            try:
-                res = session.get(url, timeout=15)
-                if res.status_code != 200:
+            res = None
+            for attempt in range(2):
+                try:
+                    res = session.get(url, timeout=15)
+                    last_status = res.status_code
+                    if res.status_code == 200:
+                        consecutive_blocks = 0
+                        break
+                    if res.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                        time.sleep(2.5)
+                        continue
+                    log.warning("Eventbrite %s page %d returned HTTP %d", slug, page, res.status_code)
+                    if res.status_code in (403, 429):
+                        consecutive_blocks += 1
+                    res = None
                     break
-            except requests.RequestException as e:
-                log.warning("Request failed for %s page %d: %s", slug, page, e)
+                except requests.RequestException as e:
+                    log.warning("Request failed for %s page %d: %s", slug, page, e)
+                    res = None
+                    break
+            if res is None:
                 break
 
             soup = BeautifulSoup(res.text, "html.parser")
@@ -290,7 +310,8 @@ def scrape_eventbrite() -> list[dict]:
     if not events:
         # Nunca sobrescribir el último output bueno con una lista vacía:
         # cero eventos aquí significa scrape bloqueado, no "no hay planes".
-        raise RuntimeError("No Eventbrite events collected")
+        detail = f" (last HTTP {last_status})" if last_status is not None else ""
+        raise RuntimeError(f"No Eventbrite events collected{detail}")
 
     # Save
     OUTPUT_FILE.write_text(

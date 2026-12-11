@@ -40,8 +40,13 @@ function useClock(intervalMs = 30_000): Date {
 }
 
 function formatClock(date: Date): string {
-  // Misma referencia horaria que las horas de los planes (las del navegador).
-  return new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' }).format(date);
+  // Hora oficial de Madrid (coherente con las horas de los planes).
+  return new Intl.DateTimeFormat('es-ES', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Europe/Madrid',
+  }).format(date);
 }
 
 /** Color de la categoría para el cuadradito de cada fila (nunca el crema del papel). */
@@ -148,9 +153,9 @@ export function HeroToday({
                   data-testid="search-input"
                   value={query}
                   onChange={(event) => onQueryChange(event.target.value)}
-                  placeholder="Artista, sala, barrio o tema"
+                  placeholder="Artista, sala o tema"
                   enterKeyHint="search"
-                  className="field !h-14 border-r-0 pl-12 pr-10 text-[17px]"
+                  className="field !h-14 border-r-0 pl-11 pr-9 text-[15.5px] sm:pl-12 sm:pr-10 sm:text-[17px]"
                 />
                 {query ? (
                   <button
@@ -342,23 +347,23 @@ export function HeroToday({
               que encaja contigo.
             </p>
           </div>
-          <div className="grid gap-3">
+          <div className="grid min-w-0 gap-3">
             <button
               type="button"
               onClick={onOpenQuiz}
-              className="btn !min-h-[60px] justify-between border-ink bg-ink !px-6 !text-[15px] text-cream hover:bg-azul hover:border-azul"
+              className="btn !min-h-[56px] w-full justify-between border-ink bg-ink !px-4 !text-[13px] !whitespace-normal text-left text-cream hover:border-azul hover:bg-azul sm:!min-h-[60px] sm:!px-6 sm:!text-[15px]"
             >
-              {answeredQuiz ? 'Afinar mis respuestas' : 'Dime qué me pega'}
-              <ArrowRight className="h-5 w-5" />
+              <span>{answeredQuiz ? 'Afinar mis respuestas' : 'Dime qué me pega'}</span>
+              <ArrowRight className="h-5 w-5 flex-shrink-0" />
             </button>
             <button
               type="button"
               onClick={onSurprise}
-              className="btn !min-h-[60px] justify-between border-ink bg-ink !px-6 !text-[15px] text-cream hover:bg-rojo hover:border-rojo"
+              className="btn !min-h-[56px] w-full justify-between border-ink bg-ink !px-4 !text-[13px] !whitespace-normal text-left text-cream hover:border-rojo hover:bg-rojo sm:!min-h-[60px] sm:!px-6 sm:!text-[15px]"
               title="Abre un plan al azar de esta semana"
             >
-              Sorpréndeme con un plan
-              <ArrowRight className="h-5 w-5" />
+              <span>Sorpréndeme con un plan</span>
+              <ArrowRight className="h-5 w-5 flex-shrink-0" />
             </button>
           </div>
         </div>

@@ -10,15 +10,15 @@ from bs4 import BeautifulSoup
 
 from tools import build_web_feeds as web
 from tools import scrape_all as pipeline
-from tools.datos_madrid import _build_available_datetimes
+from tools.datos_madrid import _build_available_datetimes, _format_district, _normalize_madrid_url, _parse_price
 from tools.eventbrite import _listing_date, _listing_events
-from tools.madrid_secreto import _parse_spanish_dates
+from tools.madrid_secreto import _clean_location_candidate, _parse_spanish_dates
 from tools.normalize_categories import classify_event
 from tools.fever import _parse_state
 from tools.fundacion_mapfre import _extract_card_dates
-from tools.normalization import madrid_today, merge_plan_records, normalize_plan_records
+from tools.normalization import _compatible_places, madrid_today, merge_plan_records, normalize_plan_records
 from tools.pipeline_snapshots import freshness, parse_records
-from tools.rockthesport import _combine_date_time, _visible_price
+from tools.rockthesport import _build_location, _combine_date_time, _visible_price
 from tools.teatros_canal import _schedule
 
 
@@ -200,6 +200,83 @@ class LiveMarkupRegressions(unittest.TestCase):
         }], source="sala_el_sol")[0]
         self.assertIn("T23:59", record["datetime_inicio"])
         self.assertEqual(record["modo_fecha"], "puntual_con_hora")
+
+    def test_datos_madrid_price_flag_feminine_free_and_https_upgrade(self):
+        self.assertEqual(_parse_price({"free": 1, "price": "Hasta completar aforo"}), (0.0, "EUR"))
+        self.assertEqual(_parse_price({"free": 0, "price": "Entrada gratuita"}), (0.0, "EUR"))
+        self.assertEqual(_parse_price({"free": 0, "price": "Actividad gratuita hasta completar aforo"}), (0.0, "EUR"))
+        self.assertEqual(_parse_price({"free": 0, "price": "15,75 euros - 21  euros"}), (15.75, "EUR"))
+        self.assertEqual(_parse_price({"free": 0, "price": "Desde 27 euros"}), (27.0, "EUR"))
+        self.assertEqual(
+            _normalize_madrid_url("http://www.madrid.es/sites/v/index.jsp?vgnextoid=abc"),
+            "https://www.madrid.es/sites/v/index.jsp?vgnextoid=abc",
+        )
+        self.assertEqual(
+            _format_district("https://datos.madrid.es/egob/kos/Provincia/Madrid/Municipio/Madrid/Distrito/VillaDeVallecas"),
+            "Villa de Vallecas",
+        )
+
+    def test_smart_title_keeps_roman_numerals_and_acronyms(self):
+        self.assertEqual(web._smart_title("XLV TROFEO AKILES"), "XLV trofeo akiles")
+        self.assertEqual(web._smart_title("XXI CONGRESO NACIONAL DE TENIS"), "XXI congreso nacional de tenis")
+        self.assertEqual(web._smart_title("II EDICIÓN AI CHARGE 2035"), "II edición AI charge 2035")
+        self.assertEqual(web._smart_title("DJ PEPO EN SALA KAYA MADRID"), "DJ pepo en sala kaya madrid")
+
+    def test_web_feed_upgrades_madrid_urls_and_dedupes_source_links(self):
+        self.assertEqual(
+            web._web_url("http://www.madrid.es/sites/v/index.jsp?vgnextoid=1"),
+            "https://www.madrid.es/sites/v/index.jsp?vgnextoid=1",
+        )
+        links = web._slim_source_links({
+            "metadata": {
+                "source_links": [
+                    {"fuente": "esmadrid", "url": "https://tienda.madrid-destino.com/es/nave-10/obra/", "kind": "detalle"},
+                    {"fuente": "matadero", "url": "https://tienda.madrid-destino.com/es/nave-10/obra", "kind": "compra", "precio": 18.0},
+                    {"fuente": "datos_madrid", "url": "http://www.madrid.es/sites/v/index.jsp?vgnextoid=2", "kind": "detalle"},
+                ]
+            }
+        })
+        self.assertEqual(len(links), 2)
+        self.assertEqual(links[0]["kind"], "compra")
+        self.assertEqual(links[0]["precio"], 18.0)
+        self.assertTrue(links[1]["url"].startswith("https://www.madrid.es/"))
+
+    def test_same_building_coordinates_merge_across_room_names_and_dedupe_links(self):
+        tomorrow = (madrid_today() + timedelta(days=1)).isoformat()
+        matadero = normalize_plan_records([{
+            "id": "m1", "titulo": "Jugar el arte en familia", "lugar": "Nube",
+            "latitud": 40.3925, "longitud": -3.6972, "fecha_inicio": tomorrow,
+            "url": "https://www.mataderomadrid.org/programacion/jugar",
+            "url_compra": "https://tienda.madrid-destino.com/es/jugar",
+        }], source="matadero")
+        municipal = normalize_plan_records([{
+            "id": "d1", "titulo": "Jugar el arte en familia", "lugar": "Matadero Madrid",
+            "latitud": 40.3924, "longitud": -3.6971, "fecha_inicio": tomorrow,
+            "url": "http://www.madrid.es/sites/v/index.jsp?vgnextoid=777",
+        }], source="datos_madrid")
+        self.assertTrue(_compatible_places(matadero[0], municipal[0]))
+        merged = merge_plan_records(matadero + municipal)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["fuente"], "matadero")
+        self.assertEqual(len(merged[0]["metadata"]["source_links"]), 2)
+
+    def test_location_cleaners_strip_prose_and_duplicate_segments(self):
+        self.assertEqual(
+            _clean_location_candidate("Palacio de Revillagigedo y destaca tanto por su arquitectura barroca"),
+            "Palacio de Revillagigedo",
+        )
+        self.assertEqual(
+            _clean_location_candidate("Palacio de Cristal de Arganzuela « está dedicado a ilustres botánicos"),
+            "Palacio de Cristal de Arganzuela",
+        )
+        venue, address = _build_location({
+            "place": "C. de Joaquín Turina, 39, Carabanchel, 28044 Madrid, España, C. de Joaquín Turina, 39, Madrid",
+            "address": "C. de Joaquín Turina, 39, Madrid",
+            "city": "Madrid",
+            "province": "Madrid",
+        })
+        self.assertEqual(venue.count("C. de Joaquín Turina"), 1)
+        self.assertEqual(address.count("Madrid"), 1)
 
 
 if __name__ == "__main__":

@@ -86,9 +86,14 @@ export function CategoryCover({
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
+      // Catch images that already errored before the observer attached (e.g. fast cache 404/403).
+      if (node.complete && node.naturalWidth === 0) {
+        setFailedSrc(src);
+        return;
+      }
       timer = window.setTimeout(() => {
         const current = imgRef.current;
-        if (current && !current.complete) setFailedSrc(src);
+        if (current && (!current.complete || current.naturalWidth === 0)) setFailedSrc(src);
       }, IMAGE_LOAD_TIMEOUT_MS);
     });
     observer.observe(node);

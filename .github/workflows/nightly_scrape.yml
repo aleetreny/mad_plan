@@ -153,9 +153,15 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "data: actualización diaria de feeds"
             # main puede haber avanzado durante el scraping (p. ej. un push de
-            # código): se rebasa encima para no perder la publicación de la noche.
-            git pull --rebase origin "$BRANCH_NAME"
-            git push origin "HEAD:$BRANCH_NAME"
+            # código): reintentamos pull --rebase + push para no perder el run.
+            for attempt in 1 2 3; do
+              git pull --rebase origin "$BRANCH_NAME" && git push origin "HEAD:$BRANCH_NAME" && break
+              if [ "$attempt" -eq 3 ]; then
+                echo "No se pudo publicar el commit diario tras 3 intentos" >&2
+                exit 1
+              fi
+              sleep 5
+            done
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -163,6 +169,11 @@ jobs:
   # pasó las validaciones, incluso si main avanza entre los dos jobs.
   deploy-web:
     needs: scrape
+    # Comparte cola con deploy_pages.yml para que dos despliegues simultáneos
+    # nunca colisionen ni dejen artefactos duplicados en Pages.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     # Imagen fijada para que un salto de ubuntu-latest no rompa el deploy.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -185,6 +196,12 @@ jobs:
       - name: Instalar dependencias
         working-directory: frontend_new
         run: npm ci
+
+      - name: Lint y tests de dominio
+        working-directory: frontend_new
+        run: |
+          npm run lint
+          npm test
 
       - name: Build
         working-directory: frontend_new

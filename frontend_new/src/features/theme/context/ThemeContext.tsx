@@ -56,7 +56,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ mode, timeOfDay, setMode: setModeState }}>
-      <div className={`theme-${timeOfDay} app-shell min-h-screen bg-background text-foreground transition-colors duration-700`}>
+      <div className={`theme-${timeOfDay} app-shell min-h-screen bg-background text-foreground transition-colors duration-200`}>
         {children}
       </div>
     </ThemeContext.Provider>

@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Bookmark, ExternalLink, Trash2, X } from 'lucide-react';
 import type { MadPlanEvent } from '../../domain/madplan/types';
+import { useBodyScrollLock } from '../../shared/hooks/useBodyScrollLock';
 import { CategoryCover } from '../../shared/ui/CategoryCover';
 
 interface AgendaDrawerProps {
@@ -12,16 +13,45 @@ interface AgendaDrawerProps {
 }
 
 export function AgendaDrawer({ open, events, onClose, onRemove, onOpenEvent }: AgendaDrawerProps) {
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useBodyScrollLock(open);
+
   useEffect(() => {
     if (!open) return undefined;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+
     function onKeyDown(keyEvent: KeyboardEvent) {
-      if (keyEvent.key === 'Escape') onClose();
+      if (keyEvent.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (keyEvent.key === 'Tab' && drawerRef.current) {
+        const focusables = drawerRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (keyEvent.shiftKey && (active === first || active === drawerRef.current)) {
+          keyEvent.preventDefault();
+          last.focus();
+        } else if (!keyEvent.shiftKey && active === last) {
+          keyEvent.preventDefault();
+          first.focus();
+        } else if (active && !drawerRef.current.contains(active)) {
+          keyEvent.preventDefault();
+          first.focus();
+        }
+      }
     }
     window.addEventListener('keydown', onKeyDown);
-    document.body.style.overflow = 'hidden';
+    drawerRef.current?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
 
@@ -37,7 +67,9 @@ export function AgendaDrawer({ open, events, onClose, onRemove, onOpenEvent }: A
     <div className="fixed inset-0 z-[1100] flex justify-end" onClick={onClose}>
       <div className="anim-fade-in absolute inset-0 bg-ink/55" />
       <aside
-        className="anim-slide-in-right relative flex h-full w-full max-w-[460px] flex-col overflow-hidden border-l-[3px] border-foreground bg-background"
+        ref={drawerRef}
+        tabIndex={-1}
+        className="anim-slide-in-right relative flex h-full w-full max-w-[460px] flex-col overflow-hidden border-l-[3px] border-foreground bg-background outline-none"
         onClick={(panelEvent) => panelEvent.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -108,17 +140,20 @@ export function AgendaDrawer({ open, events, onClose, onRemove, onOpenEvent }: A
                       </p>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      {event.url ? (
-                        <a
-                          href={event.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="icon-btn"
-                          aria-label={`Abrir la web de ${event.titulo}`}
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </a>
-                      ) : null}
+                      {(() => {
+                        const externalUrl = event.url_compra || event.url || event.sourceLinks[0]?.url;
+                        return externalUrl ? (
+                          <a
+                            href={externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="icon-btn"
+                            aria-label={`Abrir la web de ${event.titulo}`}
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                        ) : null;
+                      })()}
                       <button
                         type="button"
                         onClick={() => onRemove(event.id)}

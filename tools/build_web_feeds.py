@@ -9,11 +9,13 @@ capped sessions and no placeholder images — roughly 4x smaller on disk.
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from datetime import date, datetime
 from html import unescape
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 try:
     from .normalization import MADRID_TZ, is_current_plan_record, is_recent_news_record, madrid_today
@@ -76,8 +78,20 @@ def _cap(text: Any, limit: int) -> str | None:
     return value[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
+ROMAN_NUMERAL_RE = re.compile(
+    r"\b(?:xl(?:ix|iv|v?i{0,3})|x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|vi{1,3}|i{2,3}|v|x)\b",
+    re.IGNORECASE,
+)
+UPPERCASE_ACRONYMS_RE = re.compile(
+    r"\b(?:dj|ai|ia|tv|vip|vr|3d|vose|ifema|bne|ucm|csic|adn|fm|edm|mncn|cba|cdcm|bpm)\b",
+    re.IGNORECASE,
+)
+HTTPS_UPGRADE_HOSTS = {"www.madrid.es", "madrid.es", "datos.madrid.es"}
+
+
 def _smart_title(title: str) -> str:
-    """Sentence-case shouty ALL-CAPS titles ("DINOLANDIA…" → "Dinolandia…")."""
+    """Sentence-case shouty ALL-CAPS titles ("DINOLANDIA…" → "Dinolandia…")
+    while keeping Roman numerals (XXI, XLV, IV) and known acronyms uppercase."""
     if len(title) <= 12 or not title.isupper():
         return title
     lowered = title.lower()
@@ -89,7 +103,10 @@ def _smart_title(title: str) -> str:
             capitalize_next = False
         elif char in ":.¡!¿?":
             capitalize_next = True
-    return "".join(chars)
+    cased = "".join(chars)
+    cased = ROMAN_NUMERAL_RE.sub(lambda m: m.group(0).upper(), cased)
+    cased = UPPERCASE_ACRONYMS_RE.sub(lambda m: m.group(0).upper(), cased)
+    return cased
 
 
 def _normalize_place_token(value: Any) -> str:
@@ -155,25 +172,56 @@ def _slim_sessions(event: dict, today: date) -> list[dict]:
 
 
 def _web_url(value: Any) -> str | None:
-    """Only http(s) URLs reach the web feed (drops mailto:, tel:, etc.)."""
+    """Only http(s) URLs reach the web feed (drops mailto:, tel:, etc.).
+    Upgrades known HSTS municipal hosts from http:// to https://."""
     url = str(value or "").strip()
-    if web_url(url):
-        return url
-    return None
+    if not web_url(url):
+        return None
+    parsed = urlsplit(url)
+    if parsed.scheme == "http" and (parsed.hostname or "").lower() in HTTPS_UPGRADE_HOSTS:
+        return "https://" + url[len("http://"):]
+    return url
+
+
+def _canonical_link_key(url: str) -> str:
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    path = parsed.path.rstrip("/")
+    query = f"?{parsed.query}" if parsed.query else ""
+    return f"{host}{path}{query}"
 
 
 def _slim_source_links(event: dict) -> list[dict]:
     metadata = event.get("metadata") or {}
     links = metadata.get("source_links") or []
     slim: list[dict] = []
-    for link in links[:MAX_SOURCE_LINKS]:
-        if not isinstance(link, dict) or not _web_url(link.get("url")):
+    index_by_url: dict[str, int] = {}
+    for link in links:
+        if not isinstance(link, dict):
             continue
+        cleaned_url = _web_url(link.get("url"))
+        if not cleaned_url:
+            continue
+        url_key = _canonical_link_key(cleaned_url)
+        kind = link.get("kind") or "detalle"
+        existing_idx = index_by_url.get(url_key)
+        if existing_idx is not None:
+            existing = slim[existing_idx]
+            if existing.get("kind") != "compra" and kind == "compra":
+                existing["kind"] = "compra"
+            if existing.get("precio") is None and link.get("precio") is not None:
+                existing["precio"] = link.get("precio")
+            if existing.get("es_gratis") is None and link.get("es_gratis") is not None:
+                existing["es_gratis"] = link.get("es_gratis")
+            continue
+        if len(slim) >= MAX_SOURCE_LINKS:
+            continue
+        index_by_url[url_key] = len(slim)
         slim.append(
             {
                 "fuente": link.get("fuente"),
-                "url": link.get("url"),
-                "kind": link.get("kind") or "detalle",
+                "url": cleaned_url,
+                "kind": kind,
                 "precio": link.get("precio"),
                 "es_gratis": link.get("es_gratis"),
             }

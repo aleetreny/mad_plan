@@ -1,5 +1,5 @@
 import { PAGE_SIZE, ZONES } from './constants';
-import { distanceKm, foldSearchText } from './formatters';
+import { distanceKm, foldSearchText, madridDayNumber } from './formatters';
 import type {
   DiscoveryDateFilter,
   DiscoveryState,
@@ -9,19 +9,29 @@ import type {
   VibeMode,
 } from './types';
 
+// All keywords are pre-folded (accent-free lowercase) to match `event.searchBlob`.
 const VIBE_KEYWORDS: Record<Exclude<VibeMode, null>, string[]> = {
-  cultural: ['arte', 'exposición', 'museo', 'cine', 'teatro', 'danza', 'literatura', 'patrimonio'],
-  fiesta: ['concierto', 'festival', 'dj', 'noche', 'club', 'música', 'directo'],
-  relax: ['bienestar', 'paseo', 'retiro', 'jardín', 'mindfulness', 'spa', 'relax'],
-  foodie: ['gastronomía', 'tapa', 'mercado', 'cata', 'vino', 'brunch', 'comida'],
+  cultural: ['arte', 'exposicion', 'museo', 'cine', 'teatro', 'danza', 'literatura', 'patrimonio'],
+  fiesta: ['concierto', 'festival', 'dj', 'noche', 'club', 'musica', 'directo'],
+  relax: ['bienestar', 'paseo', 'retiro', 'jardin', 'mindfulness', 'spa', 'relax'],
+  foodie: ['gastronomia', 'tapa', 'mercado', 'cata', 'vino', 'brunch', 'comida'],
   aventura: ['deporte', 'running', 'trail', 'bici', 'outdoor', 'aventura', 'aire libre'],
-  familiar: ['familia', 'infantil', 'niños', 'peques', 'taller', 'cuento', 'marionetas'],
+  familiar: ['familia', 'infantil', 'ninos', 'peques', 'taller', 'cuento', 'marionetas'],
 };
 
-const FAMILY_HINTS = ['familia', 'niños', 'infantil', 'peques'];
+const INTEREST_KEYWORDS: Record<string, string[]> = {
+  'arte y exposiciones': ['arte', 'exposicion', 'exposiciones', 'museo', 'galeria', 'pintura', 'escultura', 'fotografia'],
+  conciertos: ['concierto', 'musica', 'festival', 'directo', 'jazz', 'flamenco', 'sinfonic'],
+  gastronomia: ['gastronomia', 'tapa', 'cata', 'vino', 'brunch', 'cocina', 'restaurante', 'degustacion'],
+  'cine y escena': ['cine', 'pelicula', 'teatro', 'danza', 'monologo', 'musical', 'opera', 'comedia'],
+  'running y outdoor': ['running', 'carrera', 'trail', 'deporte', 'outdoor', 'aire libre', 'senderismo', 'bici', 'naturaleza'],
+  familia: ['familia', 'infantil', 'ninos', 'peques', 'cuentacuentos', 'titeres', 'marionetas'],
+};
+
+const FAMILY_HINTS = ['familia', 'ninos', 'infantil', 'peques'];
 const FRIENDS_HINTS = ['concierto', 'festival', 'afterwork', 'grupo', 'dj', 'beer', 'brunch'];
-const PAIR_HINTS = ['romántico', 'cena', 'pareja', 'cocktail', 'velada'];
-const SOLO_HINTS = ['lectura', 'cine', 'museo', 'visita guiada', 'exposición'];
+const PAIR_HINTS = ['romantico', 'cena', 'pareja', 'cocktail', 'velada'];
+const SOLO_HINTS = ['lectura', 'cine', 'museo', 'visita guiada', 'exposicion'];
 
 function includesAny(text: string, needles: string[]): number {
   return needles.reduce((hits, needle) => hits + (text.includes(needle) ? 1 : 0), 0);
@@ -36,7 +46,17 @@ export function scoreEvent(event: MadPlanEvent, profile: UserProfile): number {
   }
 
   if (profile.interests.length > 0) {
-    score += Math.min(28, includesAny(event.searchBlob, profile.interests.map((item) => item.toLocaleLowerCase('es-ES'))) * 7);
+    const interestNeedles = new Set<string>();
+    for (const rawInterest of profile.interests) {
+      const folded = foldSearchText(rawInterest);
+      const mapped = INTEREST_KEYWORDS[folded];
+      if (mapped) {
+        mapped.forEach((word) => interestNeedles.add(word));
+      } else if (folded) {
+        interestNeedles.add(folded);
+      }
+    }
+    score += Math.min(28, includesAny(event.searchBlob, Array.from(interestNeedles)) * 7);
   }
 
   if (profile.budget === 'free' && event.isFree) score += 18;
@@ -84,7 +104,7 @@ export function matchesZone(event: MadPlanEvent, zoneName: string): boolean {
     return distanceKm(event.latitud, event.longitud, zone.lat, zone.lon) <= zone.radiusKm;
   }
 
-  return event.locationLabel.toLocaleLowerCase('es-ES').includes(zoneName.toLocaleLowerCase('es-ES'));
+  return foldSearchText(event.locationLabel).includes(foldSearchText(zoneName));
 }
 
 /**
@@ -138,8 +158,8 @@ export function filterAndRankEvents(events: MadPlanEvent[], state: DiscoveryStat
     .map((event) => ({ event, score: scoreEvent(event, profile) }))
     .sort((left, right) => {
       if (personalized && right.score !== left.score) return right.score - left.score;
-      const leftDay = left.event.primaryDate ? Math.floor(left.event.primaryDate.getTime() / 86400000) : Number.MAX_SAFE_INTEGER;
-      const rightDay = right.event.primaryDate ? Math.floor(right.event.primaryDate.getTime() / 86400000) : Number.MAX_SAFE_INTEGER;
+      const leftDay = left.event.primaryDate ? madridDayNumber(left.event.primaryDate) : Number.MAX_SAFE_INTEGER;
+      const rightDay = right.event.primaryDate ? madridDayNumber(right.event.primaryDate) : Number.MAX_SAFE_INTEGER;
       if (leftDay !== rightDay) return leftDay - rightDay;
       // Same day: one-off events with a real date beat long-running "en curso"
       // exhibitions, so the front page feels alive instead of static.

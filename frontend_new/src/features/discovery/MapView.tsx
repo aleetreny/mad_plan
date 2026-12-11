@@ -61,13 +61,26 @@ export function MapView({ events, totalFiltered, onOpenEvent, controls }: MapVie
   const night = timeOfDay === 'night';
   const mapRef = useRef<L.Map | null>(null);
   const markerRefs = useRef(new Map<string, L.CircleMarker>());
+  const locateTimerRef = useRef<number | null>(null);
+  const popupTimerRef = useRef<number | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [userPos, setUserPos] = useState<[number, number] | null>(null);
   const [locateMsg, setLocateMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (locateTimerRef.current !== null) window.clearTimeout(locateTimerRef.current);
+      if (popupTimerRef.current !== null) window.clearTimeout(popupTimerRef.current);
+    };
+  }, []);
+
   function flashLocateMsg(message: string) {
     setLocateMsg(message);
-    window.setTimeout(() => setLocateMsg(null), 3200);
+    if (locateTimerRef.current !== null) window.clearTimeout(locateTimerRef.current);
+    locateTimerRef.current = window.setTimeout(() => {
+      setLocateMsg(null);
+      locateTimerRef.current = null;
+    }, 3200);
   }
 
   function locateMe() {
@@ -122,11 +135,22 @@ export function MapView({ events, totalFiltered, onOpenEvent, controls }: MapVie
     const map = mapRef.current;
     if (!map) return;
     map.flyTo([point.lat, point.lon], Math.max(map.getZoom(), 15), { duration: 0.7 });
-    window.setTimeout(() => markerRefs.current.get(point.key)?.openPopup(), 750);
+    if (popupTimerRef.current !== null) window.clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = window.setTimeout(() => {
+      markerRefs.current.get(point.key)?.openPopup();
+      popupTimerRef.current = null;
+    }, 750);
     // En móvil el mapa queda encima de la lista: se vuelve a él.
     if (window.matchMedia('(max-width: 1023px)').matches) {
       map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+  }
+
+  function pointTitle(point: MapPoint): string {
+    const named = point.events.find((event) => event.lugar);
+    if (named?.lugar) return named.lugar;
+    const addressed = point.events.find((event) => event.direccion);
+    return addressed?.direccion || 'Sitio sin nombre';
   }
 
   const baseFill = night ? '#f1b91e' : '#2362ab';
@@ -173,7 +197,7 @@ export function MapView({ events, totalFiltered, onOpenEvent, controls }: MapVie
                       <span className="display-caps tabular text-[24px]">{index + 1}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-[15px] font-semibold text-foreground">
-                          {first.lugar || first.direccion || 'Sitio sin nombre'}
+                          {pointTitle(point)}
                         </span>
                         <span className="block truncate text-[13px] text-muted-foreground">
                           {first.scheduleLabel} · {first.titulo}
@@ -281,7 +305,7 @@ export function MapView({ events, totalFiltered, onOpenEvent, controls }: MapVie
                       <div className="min-w-[230px] max-w-[280px]">
                         <p className="tag-box">{count} planes aquí</p>
                         <h3 className="title-plan mt-2.5 text-[18px]">
-                          {first.lugar || first.direccion || 'Mismo sitio'}
+                          {pointTitle(point)}
                         </h3>
                         <div className="mt-2.5 max-h-[210px] space-y-1 overflow-y-auto pr-1">
                           {point.events.map((event) => (

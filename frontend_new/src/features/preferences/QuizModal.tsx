@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { BUDGET_LABELS, COMPANION_LABELS, VIBE_META, ZONES } from '../../domain/madplan/constants';
-import type { BudgetPreference, CompanionMode, VibeMode } from '../../domain/madplan/types';
+import type { BudgetPreference, CompanionMode, UserProfile, VibeMode } from '../../domain/madplan/types';
+import { useBodyScrollLock } from '../../shared/hooks/useBodyScrollLock';
 import { cn } from '../../shared/lib/cn';
 
 interface QuizPayload {
@@ -14,6 +15,7 @@ interface QuizPayload {
 
 interface QuizModalProps {
   open: boolean;
+  initialProfile?: Pick<UserProfile, 'interests' | 'vibe' | 'budget' | 'companion' | 'zones'>;
   onClose: () => void;
   onFinish: (payload: QuizPayload) => void;
 }
@@ -56,11 +58,11 @@ function Answer({
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        'relative flex min-h-[80px] flex-col border-2 border-foreground p-4 pr-11 text-left transition-colors duration-120',
+        'relative flex min-h-[80px] min-w-0 flex-col border-2 border-foreground p-4 pr-11 text-left transition-colors duration-120',
         selected ? 'bg-azul text-cream' : 'bg-card text-foreground hover:bg-muted',
       )}
     >
-      <span className="display-caps text-[18px]">{title}</span>
+      <span className="display-caps break-words text-[16px] !leading-[1.05] sm:text-[17px]">{title}</span>
       {description ? (
         <span className={cn('mt-2 text-[14px] leading-snug', selected ? 'text-cream/85' : 'text-muted-foreground')}>
           {description}
@@ -80,49 +82,72 @@ function Answer({
   );
 }
 
-export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
+export function QuizModal({ open, initialProfile, onClose, onFinish }: QuizModalProps) {
+  useBodyScrollLock(open);
+  if (!open) return null;
+  return <QuizModalDialog initialProfile={initialProfile} onClose={onClose} onFinish={onFinish} />;
+}
+
+function QuizModalDialog({
+  initialProfile,
+  onClose,
+  onFinish,
+}: Omit<QuizModalProps, 'open'>) {
   const [step, setStep] = useState(0);
-  const [interests, setInterests] = useState<string[]>([]);
-  const [vibe, setVibe] = useState<VibeMode>(null);
-  const [budget, setBudget] = useState<BudgetPreference>(null);
-  const [companion, setCompanion] = useState<CompanionMode>(null);
-  const [zones, setZones] = useState<string[]>([]);
-
-  function reset() {
-    setStep(0);
-    setInterests([]);
-    setVibe(null);
-    setBudget(null);
-    setCompanion(null);
-    setZones([]);
-  }
-
-  function close() {
-    onClose();
-    reset();
-  }
+  const [interests, setInterests] = useState<string[]>(() =>
+    initialProfile?.interests ? [...initialProfile.interests] : [],
+  );
+  const [vibe, setVibe] = useState<VibeMode>(() => initialProfile?.vibe ?? null);
+  const [budget, setBudget] = useState<BudgetPreference>(() => initialProfile?.budget ?? null);
+  const [companion, setCompanion] = useState<CompanionMode>(() => initialProfile?.companion ?? null);
+  const [zones, setZones] = useState<string[]>(() =>
+    initialProfile?.zones ? [...initialProfile.zones] : [],
+  );
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!open) return undefined;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+
     function onKeyDown(keyEvent: KeyboardEvent) {
       if (keyEvent.key === 'Escape') {
         onClose();
-        setStep(0);
+        return;
+      }
+      if (keyEvent.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (keyEvent.shiftKey && (active === first || active === dialogRef.current)) {
+          keyEvent.preventDefault();
+          last.focus();
+        } else if (!keyEvent.shiftKey && active === last) {
+          keyEvent.preventDefault();
+          first.focus();
+        } else if (active && !dialogRef.current.contains(active)) {
+          keyEvent.preventDefault();
+          first.focus();
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown);
-    document.body.style.overflow = 'hidden';
+    dialogRef.current?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [onClose]);
 
-  if (!open) return null;
+  function close() {
+    onClose();
+  }
 
   function finish() {
     onFinish({ interests, vibe, budget, companion, zones });
-    reset();
   }
 
   const canContinue = [
@@ -137,7 +162,9 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
   return (
     <div className="anim-fade-in fixed inset-0 z-[1200] flex items-end justify-center bg-ink/60 sm:items-center sm:p-6" onClick={close}>
       <div
-        className="anim-sheet relative flex max-h-[94dvh] w-full max-w-[880px] flex-col overflow-hidden border-t-[3px] border-foreground bg-background text-foreground sm:border-[3px] sm:shadow-[10px_10px_0_var(--foreground)]"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="anim-sheet relative flex max-h-[94dvh] w-full max-w-[880px] flex-col overflow-hidden border-t-[3px] border-foreground bg-background text-foreground outline-none sm:border-[3px] sm:shadow-[10px_10px_0_var(--foreground)]"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -180,7 +207,7 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
 
           <div className="mt-6">
             {step === 0 ? (
-              <div role="group" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-3">
+              <div role="group" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
                 {INTEREST_OPTIONS.map((option) => {
                   const selected = interests.includes(option);
                   return (
@@ -201,7 +228,7 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
             ) : null}
 
             {step === 1 ? (
-              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-3">
+              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
                 {(Object.entries(VIBE_META) as Array<[Exclude<VibeMode, null>, (typeof VIBE_META)[keyof typeof VIBE_META]]>).map(
                   ([key, meta]) => (
                     <Answer
@@ -217,7 +244,7 @@ export function QuizModal({ open, onClose, onFinish }: QuizModalProps) {
             ) : null}
 
             {step === 2 ? (
-              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-3">
+              <div role="radiogroup" aria-labelledby="quiz-title" className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
                 {(Object.entries(BUDGET_LABELS) as Array<[Exclude<BudgetPreference, null>, string]>).map(([key, label]) => (
                   <Answer key={key} selected={budget === key} title={label} onClick={() => setBudget(key)} />
                 ))}

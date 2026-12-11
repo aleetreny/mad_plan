@@ -43,7 +43,9 @@ export function EventCard({ event, matchScore, inAgenda, onOpen, onToggleAgenda,
 
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="tag-box max-w-full truncate">{event.scheduleLabel}</span>
+          <span className="tag-box max-w-full overflow-hidden">
+            <span className="truncate">{event.scheduleLabel}</span>
+          </span>
           {event.priceLabel ? (
             event.isFree ? (
               <span className="tag-free">Gratis</span>

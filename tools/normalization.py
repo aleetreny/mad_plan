@@ -502,7 +502,11 @@ def is_current_plan_record(
                 )
         return True
 
-    editorial_iso = record.get("actualizado_en") or record.get("publicado_en")
+    editorial_iso = (
+        record.get("actualizado_en")
+        or record.get("publicado_en")
+        or (record.get("sort_datetime") if record.get("modo_fecha") == "sin_fecha" else None)
+    )
     editorial = _parse_temporal(editorial_iso)
     if not editorial:
         return False
@@ -719,7 +723,7 @@ def _candidate_merge_url(record: dict[str, Any]) -> str | None:
             continue
         host = parsed.netloc.lower()
         if field == "url" and (
-            "madridsecreto.co" in host or "esmadrid.com" in host
+            "madridsecreto.co" in host or "esmadrid.com" in host or "madridcitytourism.com" in host
         ):
             continue
         # Fever review/share URLs resolve to the same admission as the plan.
@@ -836,11 +840,21 @@ def _source_link_entry(record: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def _canonical_source_link_url(url: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme in {"http", "https"} and parsed.netloc:
+        host = parsed.netloc.lower()
+        path = parsed.path.rstrip("/")
+        query = f"?{parsed.query}" if parsed.query else ""
+        return f"{host}{path}{query}"
+    return url.rstrip("/").lower()
+
+
 def _merge_source_links(
     current: list[dict[str, Any]], incoming: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     merged: list[dict[str, Any]] = []
-    index_by_key: dict[str, int] = {}
+    index_by_url: dict[str, int] = {}
 
     for entry in list(current) + list(incoming):
         if not isinstance(entry, dict):
@@ -850,7 +864,7 @@ def _merge_source_links(
         kind = _clean_text(entry.get("kind")) or "detalle"
         if not source or not url:
             continue
-        key = f"{source.casefold()}::{url.rstrip('/').lower()}"
+        key = _canonical_source_link_url(url)
         normalized_entry = {
             "fuente": source,
             "url": url,
@@ -860,13 +874,19 @@ def _merge_source_links(
             "es_gratis": entry.get("es_gratis"),
         }
 
-        existing_index = index_by_key.get(key)
+        existing_index = index_by_url.get(key)
         if existing_index is None:
-            index_by_key[key] = len(merged)
+            index_by_url[key] = len(merged)
             merged.append(normalized_entry)
             continue
 
         existing = merged[existing_index]
+        # Prefer higher-priority source (e.g. primary venue over aggregator) when URLs match.
+        if SOURCE_PRIORITY.get(source, 99) < SOURCE_PRIORITY.get(existing.get("fuente", ""), 99):
+            existing["fuente"] = source
+        # Prefer HTTPS over HTTP for the same destination URL.
+        if existing["url"].startswith("http://") and url.startswith("https://"):
+            existing["url"] = url
         if existing.get("kind") != "compra" and normalized_entry["kind"] == "compra":
             existing["kind"] = "compra"
         if existing.get("precio") is None and normalized_entry.get("precio") is not None:
@@ -1024,6 +1044,17 @@ def _title_token_key(record: dict[str, Any]) -> str | None:
     return " ".join(tokens)
 
 
+def _coords_close(left: dict[str, Any], right: dict[str, Any], max_km: float = 0.25) -> bool:
+    lat1, lon1 = _as_float(left.get("latitud")), _as_float(left.get("longitud"))
+    lat2, lon2 = _as_float(right.get("latitud")), _as_float(right.get("longitud"))
+    if None in (lat1, lon1, lat2, lon2):
+        return False
+    assert lat1 is not None and lon1 is not None and lat2 is not None and lon2 is not None
+    d_lat = (lat2 - lat1) * 111.32
+    d_lon = (lon2 - lon1) * 111.32 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(d_lat, d_lon) <= max_km
+
+
 def _compatible_places(left: dict[str, Any], right: dict[str, Any]) -> bool:
     left_place = _merge_place_key(left)
     right_place = _merge_place_key(right)
@@ -1031,7 +1062,11 @@ def _compatible_places(left: dict[str, Any], right: dict[str, Any]) -> bool:
         return True
     # Sources annotate the same venue differently ("Casa del Reloj" vs
     # "Casa del Reloj (Arganzuela)"): prefix equality catches those variants.
-    return left_place.startswith(right_place) or right_place.startswith(left_place)
+    if left_place.startswith(right_place) or right_place.startswith(left_place):
+        return True
+    # Different room/hall names at the exact same venue complex (e.g. Matadero
+    # "Nube" / "Nave 10" vs datos.madrid "Matadero Madrid") share coordinates.
+    return _coords_close(left, right)
 
 
 def _fuzzy_dedupe_same_day(records: list[dict[str, Any]]) -> list[dict[str, Any]]:

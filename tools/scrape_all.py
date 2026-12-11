@@ -205,7 +205,7 @@ def _execute_job(job: dict, *, stage: Path, deadline: float, fever_mode: str,
         # Give queued sources a chance before spending the remaining time on a retry.
         if remaining <= 0 or (attempt and remaining < job["timeout"] + RETRY_DELAY_SECONDS):
             break
-        if attempt and job["name"] in {"biblioteca_nacional", "ticketmaster"} and "403 Client Error" in error:
+        if attempt and ("403 Client Error" in error or "last HTTP 403" in error):
             break
         if attempt:
             log.warning("Retrying %s…", job["name"])

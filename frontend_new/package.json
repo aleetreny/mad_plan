@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "rolldown tests/domain.test.ts -p node -f esm -o node_modules/.tmp/domain.test.mjs && node node_modules/.tmp/domain.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

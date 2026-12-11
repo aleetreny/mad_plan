@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight, Loader2, Map as MapIcon } from 'lucide-react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowRight, Loader2, Map as MapIcon, RotateCcw, X } from 'lucide-react';
 import { SeoHead } from '../../app/seo/SeoHead';
 import {
   deriveCityStats,
@@ -32,7 +32,7 @@ const PAD = 'px-4 sm:px-8 lg:px-10';
 function formatUpdatedAt(updatedAt: Date | null): string | null {
   if (!updatedAt) return null;
   const now = new Date();
-  const diffHours = Math.round((now.getTime() - updatedAt.getTime()) / 3600000);
+  const diffHours = Math.max(0, Math.round((now.getTime() - updatedAt.getTime()) / 3600000));
   if (diffHours < 1) return 'hace un momento';
   if (diffHours < 24) return `hace ${diffHours} h`;
   const diffDays = Math.round(diffHours / 24);
@@ -100,7 +100,7 @@ function SectionHeading({
 }
 
 export function Dashboard() {
-  const { events, news, updatedAt, loading, error } = useMadPlanData();
+  const { events, news, updatedAt, loading, error, retry } = useMadPlanData();
   const {
     profile,
     addToAgenda,
@@ -176,8 +176,11 @@ export function Dashboard() {
   const [pendingPlanId, setPendingPlanId] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get('plan'),
   );
+  const [dismissedMissingPlan, setDismissedMissingPlan] = useState(false);
+
   const openEvent = useCallback((event: MadPlanEvent | null) => {
     setPendingPlanId(null);
+    setDismissedMissingPlan(true);
     setSelectedEvent(event);
     const params = new URLSearchParams(window.location.search);
     if (event) params.set('plan', event.id);
@@ -191,6 +194,23 @@ export function Dashboard() {
   const effectiveSelectedEvent =
     selectedEvent ??
     (pendingPlanId ? events.find((event) => event.id === pendingPlanId) ?? null : null);
+
+  const missingPlanNotice =
+    !loading &&
+    !dismissedMissingPlan &&
+    Boolean(pendingPlanId) &&
+    events.length > 0 &&
+    !effectiveSelectedEvent;
+
+  // Limpia de la URL un ?plan= caducado o inexistente sin disparar renders extra.
+  useEffect(() => {
+    if (!missingPlanNotice) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('plan')) return;
+    params.delete('plan');
+    const query = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+  }, [missingPlanNotice]);
 
   function surpriseMe() {
     const pool = events.filter((event) => event.isToday || event.isThisWeek || event.isOngoing);
@@ -255,6 +275,23 @@ export function Dashboard() {
         />
 
         <main id="main-content">
+          {missingPlanNotice ? (
+            <div
+              role="status"
+              className={`${PAD} flex items-center justify-between gap-3 border-b-[3px] border-foreground bg-sun py-3 text-[14.5px] font-semibold text-ink`}
+            >
+              <span>Ese plan ya ha pasado o ya no figura en la agenda de hoy. Aquí tienes los planes vigentes.</span>
+              <button
+                type="button"
+                onClick={() => setDismissedMissingPlan(true)}
+                className="grid h-8 w-8 flex-shrink-0 place-items-center border-2 border-ink hover:bg-ink hover:text-cream"
+                aria-label="Cerrar aviso"
+              >
+                <X className="h-4 w-4" strokeWidth={2.5} />
+              </button>
+            </div>
+          ) : null}
+
           {state.view === 'list' ? (
             <>
               <HeroToday
@@ -335,6 +372,10 @@ export function Dashboard() {
                     <div role="alert" className="card border-hot p-5 text-[15px] leading-6">
                       <p className="font-bold">No hemos podido cargar la agenda.</p>
                       <p className="mt-1 text-muted-foreground">{error}</p>
+                      <button type="button" onClick={retry} className="btn btn-ink mt-4 !min-h-10 !px-4">
+                        <RotateCcw className="h-4 w-4" strokeWidth={2.5} />
+                        Reintentar
+                      </button>
                     </div>
                   ) : null}
 
@@ -400,7 +441,7 @@ export function Dashboard() {
                       </button>
                     }
                   />
-                  <div className={`${PAD} grid gap-4 pt-6 md:grid-cols-3 md:gap-5`}>
+                  <div className={`${PAD} grid gap-4 pt-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-5`}>
                     {radarNews.map((item) => (
                       <NewsCard key={item.id} news={item} />
                     ))}
@@ -507,17 +548,17 @@ export function Dashboard() {
                 </p>
               </div>
               <dl className="grid grid-cols-3 border-2 border-cream text-left md:min-w-[420px]">
-                <div className="border-r-2 border-cream px-4 py-3">
+                <div className="min-w-0 border-r-2 border-cream px-3 py-3 sm:px-4">
                   <dt className="label-caps text-cream/70">Planes</dt>
-                  <dd className="display-caps tabular mt-1.5 text-[24px]">{stats.total.toLocaleString('es-ES')}</dd>
+                  <dd className="display-caps tabular mt-1.5 text-[20px] sm:text-[24px]">{stats.total.toLocaleString('es-ES')}</dd>
                 </div>
-                <div className="border-r-2 border-cream px-4 py-3">
+                <div className="min-w-0 border-r-2 border-cream px-3 py-3 sm:px-4">
                   <dt className="label-caps text-cream/70">Noticias</dt>
-                  <dd className="display-caps tabular mt-1.5 text-[24px]">{stats.news.toLocaleString('es-ES')}</dd>
+                  <dd className="display-caps tabular mt-1.5 text-[20px] sm:text-[24px]">{stats.news.toLocaleString('es-ES')}</dd>
                 </div>
-                <div className="px-4 py-3">
+                <div className="min-w-0 px-3 py-3 sm:px-4">
                   <dt className="label-caps text-cream/70">Datos</dt>
-                  <dd className="display-caps mt-1.5 text-[16px] leading-tight">{updatedLabel ?? 'Cada mañana'}</dd>
+                  <dd className="display-caps mt-1.5 break-words text-[14px] leading-tight sm:text-[16px]">{updatedLabel ?? 'Cada mañana'}</dd>
                 </div>
               </dl>
             </div>
@@ -527,6 +568,7 @@ export function Dashboard() {
 
       <QuizModal
         open={quizOpen}
+        initialProfile={profile}
         onClose={() => setQuizOpen(false)}
         onFinish={({ interests, vibe, budget, companion, zones }) => {
           setInterests(interests);

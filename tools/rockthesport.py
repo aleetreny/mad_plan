@@ -150,13 +150,36 @@ def _sport_categories(sport_raw: str | None) -> list[str]:
     return SPORT_CATEGORIES.get(key, ["Deportes", _clean_text(sport_raw).title()])
 
 
+def _dedupe_address_segments(text: str) -> str:
+    """Drop duplicated comma-separated segments (e.g. 'Calle X, 39, ..., Calle X, 39, Madrid')."""
+    segments = [part.strip() for part in text.split(",") if part.strip()]
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for index, segment in enumerate(segments):
+        key = segment.casefold()
+        # Skip exact duplicate segments, or duplicate street/number pairs already present.
+        if key in seen:
+            continue
+        if (
+            index + 1 < len(segments)
+            and f"{key}, {segments[index + 1].casefold()}" in {
+                f"{segments[i].casefold()}, {segments[i + 1].casefold()}"
+                for i in range(index)
+            }
+        ):
+            continue
+        seen.add(key)
+        cleaned.append(segment)
+    return ", ".join(cleaned)
+
+
 def _build_location(detail: dict[str, Any]) -> tuple[str | None, str | None]:
     """Return (venue_name, address_string)."""
     parts_name: list[str] = []
     parts_address: list[str] = []
 
-    place = _clean_text(detail.get("place"))
-    address = _clean_text(detail.get("address"))
+    place = _dedupe_address_segments(_clean_text(detail.get("place")))
+    address = _dedupe_address_segments(_clean_text(detail.get("address")))
     city = _clean_text(detail.get("city"))
     province = _clean_text(detail.get("province"))
 
@@ -169,11 +192,11 @@ def _build_location(detail: dict[str, Any]) -> tuple[str | None, str | None]:
         parts_address.append(address)
     if city and city.casefold() not in address.casefold():
         parts_address.append(city)
-    if province and province.casefold() != (city or "").casefold():
+    if province and province.casefold() != (city or "").casefold() and province.casefold() not in address.casefold():
         parts_address.append(province)
 
-    venue = ", ".join(parts_name) or None
-    full_address = ", ".join(parts_address) or venue
+    venue = _dedupe_address_segments(", ".join(parts_name)) or None
+    full_address = _dedupe_address_segments(", ".join(parts_address)) or venue
     return venue, full_address
 
 
